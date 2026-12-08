@@ -47,6 +47,12 @@ jobs:
       # macos` sometimes loses it on hosted runners ("No tests were found").
       - working-directory: example
         run: flutter drive --driver=test_driver/integration_test.dart --target=integration_test/plugin_integration_test.dart -d macos
+      - name: Crash reports and app log
+        if: failure()
+        run: |
+          ls -la ~/Library/Logs/DiagnosticReports/ || true
+          for f in ~/Library/Logs/DiagnosticReports/*foreground_task*; do echo "=== $f"; head -c 12000 "$f"; done || true
+          log show --last 10m --style compact --predicate 'process CONTAINS "foreground_task"' | tail -n 200 || true
 
   linux:
     runs-on: ubuntu-latest
