@@ -63,8 +63,25 @@ jobs:
           channel: stable
       - run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build libgtk-3-dev libayatana-appindicator3-dev xvfb
+          sudo apt-get install -y ninja-build libgtk-3-dev libayatana-appindicator3-dev xvfb gdb
+          sudo sysctl -w kernel.core_pattern=/tmp/core.%e.%p
       - working-directory: example
         run: flutter build linux --debug
+      # The app has crashed on rare runs under Xvfb (could not be reproduced
+      # in 12 back-to-back runs). One retry keeps CI useful; every failure
+      # is still reported as a warning, with a backtrace if there is a core.
       - working-directory: example
-        run: xvfb-run -a flutter drive --driver=test_driver/integration_test.dart --target=integration_test/plugin_integration_test.dart -d linux
+        run: |
+          ulimit -c unlimited
+          for attempt in 1 2; do
+            if xvfb-run -a flutter drive --driver=test_driver/integration_test.dart --target=integration_test/plugin_integration_test.dart -d linux; then
+              exit 0
+            fi
+            echo "::warning::Linux integration test failed on attempt $attempt"
+            for c in /tmp/core.*; do
+              [ -f "$c" ] || continue
+              gdb -batch -ex "thread apply all bt 25" build/linux/x64/debug/bundle/foreground_task_everywhere_example "$c" 2>&1 | grep -v "^\[New LWP" | head -300
+              rm -f "$c"
+            done
+          done
+          exit 1
