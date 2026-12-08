@@ -29,7 +29,12 @@ jobs:
         run: flutter test integration_test -d windows
 
   macos:
-    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Hosted arm64 macOS runners are often at capacity; Intel runs too.
+        os: [macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
