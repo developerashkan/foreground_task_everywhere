@@ -1,5 +1,7 @@
 import 'dart:io';
 
+// material_ui replaces this import in newer Flutter; keep it for 3.44+.
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:foreground_task_everywhere/foreground_task_everywhere.dart';
 

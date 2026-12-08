@@ -182,10 +182,20 @@ G_DEFINE_TYPE(ForegroundTaskEverywherePlugin, foreground_task_everywhere_plugin,
 namespace {
 
 GtkWindow* MainWindow(ForegroundTaskEverywherePlugin* self) {
+  // The registrar's view is the most precise answer, but newer embedders
+  // can return no view (or one not yet in a window).
   FlView* view = fl_plugin_registrar_get_view(self->registrar);
-  if (view == nullptr) return nullptr;
-  GtkWidget* toplevel = gtk_widget_get_toplevel(GTK_WIDGET(view));
-  return GTK_IS_WINDOW(toplevel) ? GTK_WINDOW(toplevel) : nullptr;
+  if (view != nullptr) {
+    GtkWidget* toplevel = gtk_widget_get_toplevel(GTK_WIDGET(view));
+    if (GTK_IS_WINDOW(toplevel)) return GTK_WINDOW(toplevel);
+  }
+  // Otherwise: the first window of the app's GtkApplication.
+  GApplication* app = g_application_get_default();
+  if (app != nullptr && GTK_IS_APPLICATION(app)) {
+    GList* windows = gtk_application_get_windows(GTK_APPLICATION(app));
+    if (windows != nullptr) return GTK_WINDOW(windows->data);
+  }
+  return nullptr;
 }
 
 void Invoke(ForegroundTaskEverywherePlugin* self, const char* method,

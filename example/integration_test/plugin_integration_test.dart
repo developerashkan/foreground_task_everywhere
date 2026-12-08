@@ -72,7 +72,9 @@ void main() {
     FlutterForegroundTask.sendDataToTask('hello');
     await echo;
 
-    // The window can be hidden and shown again while the task runs.
+    // The window can be hidden and shown again while the task runs. The
+    // first check fails if the plugin cannot find the app window at all.
+    expect(await FlutterForegroundTask.isAppOnForeground, isTrue);
     FlutterForegroundTask.minimizeApp();
     await Future<void>.delayed(const Duration(milliseconds: 300));
     expect(await FlutterForegroundTask.isAppOnForeground, isFalse);
