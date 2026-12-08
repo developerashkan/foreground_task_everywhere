@@ -67,4 +67,4 @@ jobs:
       - working-directory: example
         run: flutter build linux --debug
       - working-directory: example
-        run: xvfb-run -a flutter test integration_test -d linux
+        run: xvfb-run -a flutter drive --driver=test_driver/integration_test.dart --target=integration_test/plugin_integration_test.dart -d linux
