@@ -3,8 +3,8 @@ import 'dart:isolate';
 
 import 'package:flutter_foreground_task/flutter_foreground_task_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:foreground_task_desktop/foreground_task_desktop.dart';
-import 'package:foreground_task_desktop/src/native_bridge.dart';
+import 'package:foreground_task_everywhere/foreground_task_everywhere.dart';
+import 'package:foreground_task_everywhere/src/native_bridge.dart';
 
 // ---------------------------------------------------------------- task side
 // These run in the task isolate. They report back with sendDataToMain.

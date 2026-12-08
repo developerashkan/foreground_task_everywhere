@@ -4,19 +4,19 @@
 import PackageDescription
 
 let package = Package(
-    name: "foreground_task_desktop",
+    name: "foreground_task_everywhere",
     platforms: [
         .macOS("12.0")
     ],
     products: [
-        .library(name: "foreground-task-desktop", targets: ["foreground_task_desktop"])
+        .library(name: "foreground-task-everywhere", targets: ["foreground_task_everywhere"])
     ],
     dependencies: [
         .package(name: "FlutterFramework", path: "../FlutterFramework")
     ],
     targets: [
         .target(
-            name: "foreground_task_desktop",
+            name: "foreground_task_everywhere",
             dependencies: [
                 .product(name: "FlutterFramework", package: "FlutterFramework")
             ],

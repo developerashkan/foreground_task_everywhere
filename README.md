@@ -1,4 +1,4 @@
-# foreground_task_desktop
+# foreground_task_everywhere
 
 [`flutter_foreground_task`](https://pub.dev/packages/flutter_foreground_task) on **Android, iOS, Windows, macOS and Linux** with one dependency and one API.
 
@@ -16,11 +16,11 @@ This is an unofficial companion package. It is not made by the authors of `flutt
 
 ```yaml
 dependencies:
-  foreground_task_desktop: ^0.1.0
+  foreground_task_everywhere: ^0.1.0
 ```
 
 ```dart
-import 'package:foreground_task_desktop/foreground_task_desktop.dart';
+import 'package:foreground_task_everywhere/foreground_task_everywhere.dart';
 ```
 
 This package depends on `flutter_foreground_task` and re-exports its whole API. On Android and iOS that package does the work, exactly as before. On Windows, macOS and Linux this package registers itself as its implementation. If you already use `flutter_foreground_task`, you can keep your imports: only the dependency is new.
@@ -65,7 +65,7 @@ await FlutterForegroundTask.startService(
 These are optional. Call `configure` before `startService`:
 
 ```dart
-import 'package:foreground_task_desktop/foreground_task_desktop.dart';
+import 'package:foreground_task_everywhere/foreground_task_everywhere.dart';
 
 ForegroundTaskDesktop.configure(const DesktopTaskOptions(
   hideWindowOnClose: true,             // close = hide while the task runs

@@ -10,4 +10,4 @@ library;
 export 'package:flutter_foreground_task/flutter_foreground_task.dart';
 
 export 'src/desktop_task_options.dart';
-export 'src/foreground_task_desktop_platform.dart' show ForegroundTaskDesktop;
+export 'src/foreground_task_everywhere_platform.dart' show ForegroundTaskDesktop;

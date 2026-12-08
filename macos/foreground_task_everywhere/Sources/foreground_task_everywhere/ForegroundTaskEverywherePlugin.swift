@@ -2,7 +2,7 @@ import Cocoa
 import FlutterMacOS
 import ServiceManagement
 
-/// Native side of foreground_task_desktop on macOS.
+/// Native side of foreground_task_everywhere on macOS.
 ///
 /// While the service runs it shows a menu bar (status) item whose tooltip is
 /// the notification title and text and whose menu holds the notification
@@ -10,7 +10,7 @@ import ServiceManagement
 /// of closing it (and, if asked, hides the Dock icon). An NSProcessInfo
 /// activity keeps App Nap from throttling the app and, if asked, keeps the
 /// Mac from idle sleep. Launch at login uses SMAppService (macOS 13+).
-public class ForegroundTaskDesktopPlugin: NSObject, FlutterPlugin {
+public class ForegroundTaskEverywherePlugin: NSObject, FlutterPlugin {
   private struct Button {
     let id: String
     let text: String
@@ -37,7 +37,7 @@ public class ForegroundTaskDesktopPlugin: NSObject, FlutterPlugin {
   private var iconPath: String?
   private var hideDockIconWhenHidden = true
 
-  private static let loginItemDefaultsKey = "foreground_task_desktop.registeredLoginItem"
+  private static let loginItemDefaultsKey = "foreground_task_everywhere.registeredLoginItem"
 
   init(channel: FlutterMethodChannel, registrar: FlutterPluginRegistrar) {
     self.channel = channel
@@ -47,8 +47,8 @@ public class ForegroundTaskDesktopPlugin: NSObject, FlutterPlugin {
 
   public static func register(with registrar: FlutterPluginRegistrar) {
     let channel = FlutterMethodChannel(
-      name: "foreground_task_desktop", binaryMessenger: registrar.messenger)
-    let instance = ForegroundTaskDesktopPlugin(channel: channel, registrar: registrar)
+      name: "foreground_task_everywhere", binaryMessenger: registrar.messenger)
+    let instance = ForegroundTaskEverywherePlugin(channel: channel, registrar: registrar)
     registrar.addMethodCallDelegate(instance, channel: channel)
   }
 
@@ -277,7 +277,7 @@ public class ForegroundTaskDesktopPlugin: NSObject, FlutterPlugin {
         defaults.removeObject(forKey: Self.loginItemDefaultsKey)
       }
     } catch {
-      NSLog("foreground_task_desktop: launch at login failed: \(error)")
+      NSLog("foreground_task_everywhere: launch at login failed: \(error)")
     }
   }
 

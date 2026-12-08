@@ -4,7 +4,7 @@ import 'dart:async';
 
 import 'package:flutter_foreground_task/flutter_foreground_task_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:foreground_task_desktop/foreground_task_desktop.dart';
+import 'package:foreground_task_everywhere/foreground_task_everywhere.dart';
 import 'package:integration_test/integration_test.dart';
 
 @pragma('vm:entry-point')

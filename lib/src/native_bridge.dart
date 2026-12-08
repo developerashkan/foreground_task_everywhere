@@ -34,7 +34,7 @@ abstract interface class NativeBridge {
 class MethodChannelNativeBridge implements NativeBridge {
   MethodChannelNativeBridge([this.channel = const MethodChannel(channelName)]);
 
-  static const String channelName = 'foreground_task_desktop';
+  static const String channelName = 'foreground_task_everywhere';
 
   final MethodChannel channel;
 

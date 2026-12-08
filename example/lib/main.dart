@@ -1,12 +1,12 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:foreground_task_desktop/foreground_task_desktop.dart';
+import 'package:foreground_task_everywhere/foreground_task_everywhere.dart';
 
 /// Where the task writes a line every second, so you can see it keeps
 /// running after the window is closed.
 File heartbeatFile() =>
-    File('${Directory.systemTemp.path}${Platform.pathSeparator}foreground_task_desktop_heartbeat.log');
+    File('${Directory.systemTemp.path}${Platform.pathSeparator}foreground_task_everywhere_heartbeat.log');
 
 // --------------------------------------------------------------- the task
 
@@ -107,7 +107,7 @@ class ExampleApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-        title: 'foreground_task_desktop',
+        title: 'foreground_task_everywhere',
         theme: ThemeData(colorSchemeSeed: Colors.teal, useMaterial3: true),
         home: const HomePage(),
       );

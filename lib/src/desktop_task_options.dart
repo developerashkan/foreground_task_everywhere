@@ -1,4 +1,4 @@
-/// Desktop-only settings for `foreground_task_desktop`.
+/// Desktop-only settings for `foreground_task_everywhere`.
 ///
 /// `flutter_foreground_task` has no place for desktop options in its API, so
 /// set them once with `ForegroundTaskDesktop.configure` before you call

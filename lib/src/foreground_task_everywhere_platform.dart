@@ -210,7 +210,7 @@ class ForegroundTaskDesktop extends FlutterForegroundTaskPlatform
     // has its own platform instance (TaskIsolatePlatform).
     dev.log(
       'setTaskHandler was called outside the task isolate and is ignored.',
-      name: 'foreground_task_desktop',
+      name: 'foreground_task_everywhere',
     );
   }
 
@@ -221,7 +221,7 @@ class ForegroundTaskDesktop extends FlutterForegroundTaskPlatform
     _task = task;
     task.fromTask.listen((Object? m) => _onTaskMessage(task, m));
     task.errors.listen((Object? e) {
-      dev.log('Task isolate error: $e', name: 'foreground_task_desktop');
+      dev.log('Task isolate error: $e', name: 'foreground_task_everywhere');
     });
     task.exits.listen((_) => _onTaskExit(task));
 
@@ -374,7 +374,7 @@ class ForegroundTaskDesktop extends FlutterForegroundTaskPlatform
       ];
 
   static void _logError(Object e, [StackTrace? s]) {
-    dev.log('$e${s == null ? '' : '\n$s'}', name: 'foreground_task_desktop');
+    dev.log('$e${s == null ? '' : '\n$s'}', name: 'foreground_task_everywhere');
   }
 }
 

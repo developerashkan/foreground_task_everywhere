@@ -1,4 +1,4 @@
-// Native side of foreground_task_desktop on Linux (GTK 3).
+// Native side of foreground_task_everywhere on Linux (GTK 3).
 //
 // While the service runs it shows an AppIndicator / StatusNotifierItem in
 // the panel. The library (libayatana-appindicator3 or libappindicator3) is
@@ -9,7 +9,7 @@
 // window hides it, a GtkApplication inhibitor keeps the session from
 // suspending (allowWakeLock), and launch at login writes an XDG autostart
 // entry.
-#include "include/foreground_task_desktop/foreground_task_desktop_plugin.h"
+#include "include/foreground_task_everywhere/foreground_task_everywhere_plugin.h"
 
 #include <dlfcn.h>
 #include <flutter_linux/flutter_linux.h>
@@ -20,13 +20,13 @@
 #include <string>
 #include <vector>
 
-#define FOREGROUND_TASK_DESKTOP_PLUGIN(obj)                                   \
-  (G_TYPE_CHECK_INSTANCE_CAST((obj), foreground_task_desktop_plugin_get_type(), \
-                              ForegroundTaskDesktopPlugin))
+#define FOREGROUND_TASK_EVERYWHERE_PLUGIN(obj)                                   \
+  (G_TYPE_CHECK_INSTANCE_CAST((obj), foreground_task_everywhere_plugin_get_type(), \
+                              ForegroundTaskEverywherePlugin))
 
 namespace {
 
-constexpr char kChannelName[] = "foreground_task_desktop";
+constexpr char kChannelName[] = "foreground_task_everywhere";
 constexpr char kAutostartFlag[] = "--foreground-task-autostart";
 
 // --- AppIndicator, loaded with dlopen -------------------------------------
@@ -151,7 +151,7 @@ struct Button {
 
 }  // namespace
 
-struct _ForegroundTaskDesktopPlugin {
+struct _ForegroundTaskEverywherePlugin {
   GObject parent_instance;
 
   FlPluginRegistrar* registrar;
@@ -176,25 +176,25 @@ struct _ForegroundTaskDesktopPlugin {
   bool show_quit_item;
 };
 
-G_DEFINE_TYPE(ForegroundTaskDesktopPlugin, foreground_task_desktop_plugin,
+G_DEFINE_TYPE(ForegroundTaskEverywherePlugin, foreground_task_everywhere_plugin,
               g_object_get_type())
 
 namespace {
 
-GtkWindow* MainWindow(ForegroundTaskDesktopPlugin* self) {
+GtkWindow* MainWindow(ForegroundTaskEverywherePlugin* self) {
   FlView* view = fl_plugin_registrar_get_view(self->registrar);
   if (view == nullptr) return nullptr;
   GtkWidget* toplevel = gtk_widget_get_toplevel(GTK_WIDGET(view));
   return GTK_IS_WINDOW(toplevel) ? GTK_WINDOW(toplevel) : nullptr;
 }
 
-void Invoke(ForegroundTaskDesktopPlugin* self, const char* method,
+void Invoke(ForegroundTaskEverywherePlugin* self, const char* method,
             FlValue* args) {
   fl_method_channel_invoke_method(self->channel, method, args, nullptr,
                                   nullptr, nullptr);
 }
 
-void ShowMainWindow(ForegroundTaskDesktopPlugin* self) {
+void ShowMainWindow(ForegroundTaskEverywherePlugin* self) {
   GtkWindow* window = MainWindow(self);
   if (window == nullptr) return;
   gtk_widget_show(GTK_WIDGET(window));
@@ -202,23 +202,23 @@ void ShowMainWindow(ForegroundTaskDesktopPlugin* self) {
   gtk_window_present(window);
 }
 
-void HideMainWindow(ForegroundTaskDesktopPlugin* self) {
+void HideMainWindow(ForegroundTaskEverywherePlugin* self) {
   GtkWindow* window = MainWindow(self);
   if (window != nullptr) gtk_widget_hide(GTK_WIDGET(window));
 }
 
 void OnMenuOpen(GtkMenuItem*, gpointer user_data) {
-  auto* self = FOREGROUND_TASK_DESKTOP_PLUGIN(user_data);
+  auto* self = FOREGROUND_TASK_EVERYWHERE_PLUGIN(user_data);
   ShowMainWindow(self);
   Invoke(self, "onIndicatorPressed", nullptr);
 }
 
 void OnMenuQuit(GtkMenuItem*, gpointer user_data) {
-  Invoke(FOREGROUND_TASK_DESKTOP_PLUGIN(user_data), "onQuitRequested", nullptr);
+  Invoke(FOREGROUND_TASK_EVERYWHERE_PLUGIN(user_data), "onQuitRequested", nullptr);
 }
 
 void OnMenuButton(GtkMenuItem* item, gpointer user_data) {
-  auto* self = FOREGROUND_TASK_DESKTOP_PLUGIN(user_data);
+  auto* self = FOREGROUND_TASK_EVERYWHERE_PLUGIN(user_data);
   const char* id =
       static_cast<const char*>(g_object_get_data(G_OBJECT(item), "button-id"));
   if (id == nullptr) return;
@@ -226,7 +226,7 @@ void OnMenuButton(GtkMenuItem* item, gpointer user_data) {
   Invoke(self, "onButtonPressed", value);
 }
 
-GtkMenu* BuildMenu(ForegroundTaskDesktopPlugin* self, GtkWidget** open_item) {
+GtkMenu* BuildMenu(ForegroundTaskEverywherePlugin* self, GtkWidget** open_item) {
   GtkWidget* menu = gtk_menu_new();
   std::string header = self->text->empty()
                            ? *self->title
@@ -265,7 +265,7 @@ GtkMenu* BuildMenu(ForegroundTaskDesktopPlugin* self, GtkWidget** open_item) {
   return GTK_MENU(menu);
 }
 
-std::string IconName(ForegroundTaskDesktopPlugin* self) {
+std::string IconName(ForegroundTaskEverywherePlugin* self) {
   if (!self->icon_path->empty()) return *self->icon_path;
   GtkWindow* window = MainWindow(self);
   const gchar* name = window != nullptr ? gtk_window_get_icon_name(window) : nullptr;
@@ -273,7 +273,7 @@ std::string IconName(ForegroundTaskDesktopPlugin* self) {
   return "application-x-executable";
 }
 
-void UpdateIndicator(ForegroundTaskDesktopPlugin* self) {
+void UpdateIndicator(ForegroundTaskEverywherePlugin* self) {
   const AppIndicatorApi& api = IndicatorApi();
   if (!api.loaded) return;
   std::string icon = IconName(self);
@@ -296,14 +296,14 @@ void UpdateIndicator(ForegroundTaskDesktopPlugin* self) {
   api.set_status(self->indicator, kStatusActive);
 }
 
-void RemoveIndicator(ForegroundTaskDesktopPlugin* self) {
+void RemoveIndicator(ForegroundTaskEverywherePlugin* self) {
   if (self->indicator == nullptr) return;
   IndicatorApi().set_status(self->indicator, kStatusPassive);
   g_object_unref(self->indicator);
   self->indicator = nullptr;
 }
 
-void SetKeepAwake(ForegroundTaskDesktopPlugin* self, bool on) {
+void SetKeepAwake(ForegroundTaskEverywherePlugin* self, bool on) {
   GtkWindow* window = MainWindow(self);
   GtkApplication* app = window != nullptr ? gtk_window_get_application(window)
                                           : nullptr;
@@ -342,7 +342,7 @@ void SetLaunchAtLogin(bool on) {
 }
 
 gboolean OnDeleteEvent(GtkWidget*, GdkEvent*, gpointer user_data) {
-  auto* self = FOREGROUND_TASK_DESKTOP_PLUGIN(user_data);
+  auto* self = FOREGROUND_TASK_EVERYWHERE_PLUGIN(user_data);
   // Hide only when there is an icon to bring the window back.
   if (self->running && self->hide_on_close && !self->allow_close &&
       self->indicator != nullptr) {
@@ -352,7 +352,7 @@ gboolean OnDeleteEvent(GtkWidget*, GdkEvent*, gpointer user_data) {
   return FALSE;
 }
 
-void ConnectDeleteHandler(ForegroundTaskDesktopPlugin* self) {
+void ConnectDeleteHandler(ForegroundTaskEverywherePlugin* self) {
   if (self->delete_handler != 0) return;
   GtkWindow* window = MainWindow(self);
   if (window == nullptr) return;
@@ -363,7 +363,7 @@ void ConnectDeleteHandler(ForegroundTaskDesktopPlugin* self) {
                                           G_CALLBACK(OnDeleteEvent), self);
 }
 
-void ApplyArgs(ForegroundTaskDesktopPlugin* self, FlValue* args) {
+void ApplyArgs(ForegroundTaskEverywherePlugin* self, FlValue* args) {
   bool found = false;
   std::string v = LookupString(args, "title", &found);
   if (found) *self->title = v;
@@ -398,7 +398,7 @@ void ApplyArgs(ForegroundTaskDesktopPlugin* self, FlValue* args) {
   }
 }
 
-void Stop(ForegroundTaskDesktopPlugin* self) {
+void Stop(ForegroundTaskEverywherePlugin* self) {
   bool was_running = self->running;
   self->running = false;
   RemoveIndicator(self);
@@ -412,7 +412,7 @@ void Stop(ForegroundTaskDesktopPlugin* self) {
   }
 }
 
-void HandleMethodCall(ForegroundTaskDesktopPlugin* self,
+void HandleMethodCall(ForegroundTaskEverywherePlugin* self,
                       FlMethodCall* method_call) {
   const gchar* method = fl_method_call_get_name(method_call);
   FlValue* args = fl_method_call_get_args(method_call);
@@ -470,8 +470,8 @@ void HandleMethodCall(ForegroundTaskDesktopPlugin* self,
 
 }  // namespace
 
-static void foreground_task_desktop_plugin_dispose(GObject* object) {
-  auto* self = FOREGROUND_TASK_DESKTOP_PLUGIN(object);
+static void foreground_task_everywhere_plugin_dispose(GObject* object) {
+  auto* self = FOREGROUND_TASK_EVERYWHERE_PLUGIN(object);
   if (self->delete_handler != 0 && self->delete_window != nullptr) {
     g_signal_handler_disconnect(self->delete_window, self->delete_handler);
     g_object_remove_weak_pointer(
@@ -481,27 +481,27 @@ static void foreground_task_desktop_plugin_dispose(GObject* object) {
   self->delete_handler = 0;
   RemoveIndicator(self);
   g_clear_object(&self->channel);
-  G_OBJECT_CLASS(foreground_task_desktop_plugin_parent_class)->dispose(object);
+  G_OBJECT_CLASS(foreground_task_everywhere_plugin_parent_class)->dispose(object);
 }
 
-static void foreground_task_desktop_plugin_finalize(GObject* object) {
-  auto* self = FOREGROUND_TASK_DESKTOP_PLUGIN(object);
+static void foreground_task_everywhere_plugin_finalize(GObject* object) {
+  auto* self = FOREGROUND_TASK_EVERYWHERE_PLUGIN(object);
   delete self->title;
   delete self->text;
   delete self->buttons;
   delete self->open_label;
   delete self->quit_label;
   delete self->icon_path;
-  G_OBJECT_CLASS(foreground_task_desktop_plugin_parent_class)->finalize(object);
+  G_OBJECT_CLASS(foreground_task_everywhere_plugin_parent_class)->finalize(object);
 }
 
-static void foreground_task_desktop_plugin_class_init(
-    ForegroundTaskDesktopPluginClass* klass) {
-  G_OBJECT_CLASS(klass)->dispose = foreground_task_desktop_plugin_dispose;
-  G_OBJECT_CLASS(klass)->finalize = foreground_task_desktop_plugin_finalize;
+static void foreground_task_everywhere_plugin_class_init(
+    ForegroundTaskEverywherePluginClass* klass) {
+  G_OBJECT_CLASS(klass)->dispose = foreground_task_everywhere_plugin_dispose;
+  G_OBJECT_CLASS(klass)->finalize = foreground_task_everywhere_plugin_finalize;
 }
 
-static void foreground_task_desktop_plugin_init(ForegroundTaskDesktopPlugin* self) {
+static void foreground_task_everywhere_plugin_init(ForegroundTaskEverywherePlugin* self) {
   self->registrar = nullptr;
   self->channel = nullptr;
   self->delete_handler = 0;
@@ -524,13 +524,13 @@ static void foreground_task_desktop_plugin_init(ForegroundTaskDesktopPlugin* sel
 
 static void method_call_cb(FlMethodChannel*, FlMethodCall* method_call,
                            gpointer user_data) {
-  HandleMethodCall(FOREGROUND_TASK_DESKTOP_PLUGIN(user_data), method_call);
+  HandleMethodCall(FOREGROUND_TASK_EVERYWHERE_PLUGIN(user_data), method_call);
 }
 
-void foreground_task_desktop_plugin_register_with_registrar(
+void foreground_task_everywhere_plugin_register_with_registrar(
     FlPluginRegistrar* registrar) {
-  ForegroundTaskDesktopPlugin* plugin = FOREGROUND_TASK_DESKTOP_PLUGIN(
-      g_object_new(foreground_task_desktop_plugin_get_type(), nullptr));
+  ForegroundTaskEverywherePlugin* plugin = FOREGROUND_TASK_EVERYWHERE_PLUGIN(
+      g_object_new(foreground_task_everywhere_plugin_get_type(), nullptr));
   plugin->registrar = registrar;
 
   g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();

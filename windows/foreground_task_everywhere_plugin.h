@@ -1,5 +1,5 @@
-#ifndef FLUTTER_PLUGIN_FOREGROUND_TASK_DESKTOP_PLUGIN_H_
-#define FLUTTER_PLUGIN_FOREGROUND_TASK_DESKTOP_PLUGIN_H_
+#ifndef FLUTTER_PLUGIN_FOREGROUND_TASK_EVERYWHERE_PLUGIN_H_
+#define FLUTTER_PLUGIN_FOREGROUND_TASK_EVERYWHERE_PLUGIN_H_
 
 #include <flutter/encodable_value.h>
 #include <flutter/method_channel.h>
@@ -12,27 +12,27 @@
 #include <string>
 #include <vector>
 
-namespace foreground_task_desktop {
+namespace foreground_task_everywhere {
 
-// Native side of foreground_task_desktop on Windows.
+// Native side of foreground_task_everywhere on Windows.
 //
 // While the service runs it shows a notification-area (tray) icon whose
 // tooltip is the notification title and text and whose menu holds the
 // notification buttons plus "Open" and "Quit". Closing the window hides it
 // instead of quitting. It also keeps the system awake, opts the process out
 // of Efficiency mode and registers launch at login, as asked from Dart.
-class ForegroundTaskDesktopPlugin : public flutter::Plugin {
+class ForegroundTaskEverywherePlugin : public flutter::Plugin {
  public:
   static void RegisterWithRegistrar(flutter::PluginRegistrarWindows* registrar);
 
-  ForegroundTaskDesktopPlugin(
+  ForegroundTaskEverywherePlugin(
       flutter::PluginRegistrarWindows* registrar,
       std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> channel);
 
-  virtual ~ForegroundTaskDesktopPlugin();
+  virtual ~ForegroundTaskEverywherePlugin();
 
-  ForegroundTaskDesktopPlugin(const ForegroundTaskDesktopPlugin&) = delete;
-  ForegroundTaskDesktopPlugin& operator=(const ForegroundTaskDesktopPlugin&) =
+  ForegroundTaskEverywherePlugin(const ForegroundTaskEverywherePlugin&) = delete;
+  ForegroundTaskEverywherePlugin& operator=(const ForegroundTaskEverywherePlugin&) =
       delete;
 
  private:
@@ -89,6 +89,6 @@ class ForegroundTaskDesktopPlugin : public flutter::Plugin {
   bool launch_at_login_registered_ = false;
 };
 
-}  // namespace foreground_task_desktop
+}  // namespace foreground_task_everywhere
 
-#endif  // FLUTTER_PLUGIN_FOREGROUND_TASK_DESKTOP_PLUGIN_H_
+#endif  // FLUTTER_PLUGIN_FOREGROUND_TASK_EVERYWHERE_PLUGIN_H_

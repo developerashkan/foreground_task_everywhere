@@ -138,7 +138,7 @@ class TaskRuntime {
       try {
         return jsonDecode(jsonEncode(data is Set ? data.toList() : data));
       } catch (e, s) {
-        dev.log('onReceiveData error: $e\n$s', name: 'foreground_task_desktop');
+        dev.log('onReceiveData error: $e\n$s', name: 'foreground_task_everywhere');
       }
     }
     return data;
@@ -148,7 +148,7 @@ class TaskRuntime {
     try {
       await body();
     } catch (e, s) {
-      dev.log('TaskHandler error: $e\n$s', name: 'foreground_task_desktop');
+      dev.log('TaskHandler error: $e\n$s', name: 'foreground_task_everywhere');
     }
   }
 }

@@ -1,4 +1,4 @@
-#include "foreground_task_desktop_plugin.h"
+#include "foreground_task_everywhere_plugin.h"
 
 #include <flutter/standard_method_codec.h>
 #include <windows.h>
@@ -8,7 +8,7 @@
 #include <memory>
 #include <string>
 
-namespace foreground_task_desktop {
+namespace foreground_task_everywhere {
 
 namespace {
 
@@ -89,18 +89,18 @@ std::wstring RunValueName() {
 }  // namespace
 
 // static
-void ForegroundTaskDesktopPlugin::RegisterWithRegistrar(
+void ForegroundTaskEverywherePlugin::RegisterWithRegistrar(
     flutter::PluginRegistrarWindows* registrar) {
   auto channel =
       std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
-          registrar->messenger(), "foreground_task_desktop",
+          registrar->messenger(), "foreground_task_everywhere",
           &flutter::StandardMethodCodec::GetInstance());
-  auto plugin = std::make_unique<ForegroundTaskDesktopPlugin>(
+  auto plugin = std::make_unique<ForegroundTaskEverywherePlugin>(
       registrar, std::move(channel));
   registrar->AddPlugin(std::move(plugin));
 }
 
-ForegroundTaskDesktopPlugin::ForegroundTaskDesktopPlugin(
+ForegroundTaskEverywherePlugin::ForegroundTaskEverywherePlugin(
     flutter::PluginRegistrarWindows* registrar,
     std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> channel)
     : registrar_(registrar), channel_(std::move(channel)) {
@@ -114,7 +114,7 @@ ForegroundTaskDesktopPlugin::ForegroundTaskDesktopPlugin(
       });
 }
 
-ForegroundTaskDesktopPlugin::~ForegroundTaskDesktopPlugin() {
+ForegroundTaskEverywherePlugin::~ForegroundTaskEverywherePlugin() {
   registrar_->UnregisterTopLevelWindowProcDelegate(window_proc_id_);
   channel_->SetMethodCallHandler(nullptr);
   RemoveTrayIcon();
@@ -122,19 +122,19 @@ ForegroundTaskDesktopPlugin::~ForegroundTaskDesktopPlugin() {
   if (owns_icon_ && icon_ != nullptr) DestroyIcon(icon_);
 }
 
-HWND ForegroundTaskDesktopPlugin::MainWindow() const {
+HWND ForegroundTaskEverywherePlugin::MainWindow() const {
   flutter::FlutterView* view = registrar_->GetView();
   if (view == nullptr) return nullptr;
   HWND child = view->GetNativeWindow();
   return child == nullptr ? nullptr : GetAncestor(child, GA_ROOT);
 }
 
-void ForegroundTaskDesktopPlugin::Invoke(
+void ForegroundTaskEverywherePlugin::Invoke(
     const std::string& method, std::unique_ptr<flutter::EncodableValue> args) {
   channel_->InvokeMethod(method, std::move(args));
 }
 
-void ForegroundTaskDesktopPlugin::HandleMethodCall(
+void ForegroundTaskEverywherePlugin::HandleMethodCall(
     const flutter::MethodCall<flutter::EncodableValue>& call,
     std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result) {
   const std::string& method = call.method_name();
@@ -183,7 +183,7 @@ void ForegroundTaskDesktopPlugin::HandleMethodCall(
   }
 }
 
-void ForegroundTaskDesktopPlugin::ApplyArgs(const flutter::EncodableMap& args) {
+void ForegroundTaskEverywherePlugin::ApplyArgs(const flutter::EncodableMap& args) {
   if (auto v = GetString(args, "title")) title_ = *v;
   if (auto v = GetString(args, "text")) text_ = *v;
   if (auto v = GetBool(args, "keepAwake")) keep_awake_ = *v;
@@ -219,7 +219,7 @@ void ForegroundTaskDesktopPlugin::ApplyArgs(const flutter::EncodableMap& args) {
   if (icon_ == nullptr) LoadTrayIcon(L"");
 }
 
-void ForegroundTaskDesktopPlugin::LoadTrayIcon(const std::wstring& path) {
+void ForegroundTaskEverywherePlugin::LoadTrayIcon(const std::wstring& path) {
   if (owns_icon_ && icon_ != nullptr) DestroyIcon(icon_);
   icon_ = nullptr;
   owns_icon_ = false;
@@ -246,7 +246,7 @@ void ForegroundTaskDesktopPlugin::LoadTrayIcon(const std::wstring& path) {
   }
 }
 
-void ForegroundTaskDesktopPlugin::ShowTrayIcon() {
+void ForegroundTaskEverywherePlugin::ShowTrayIcon() {
   HWND hwnd = MainWindow();
   if (hwnd == nullptr) return;
   if (tray_added_) {
@@ -269,7 +269,7 @@ void ForegroundTaskDesktopPlugin::ShowTrayIcon() {
   }
 }
 
-void ForegroundTaskDesktopPlugin::UpdateTrayIcon() {
+void ForegroundTaskEverywherePlugin::UpdateTrayIcon() {
   if (!tray_added_) {
     ShowTrayIcon();
     return;
@@ -285,7 +285,7 @@ void ForegroundTaskDesktopPlugin::UpdateTrayIcon() {
   Shell_NotifyIconW(NIM_MODIFY, &data);
 }
 
-void ForegroundTaskDesktopPlugin::RemoveTrayIcon() {
+void ForegroundTaskEverywherePlugin::RemoveTrayIcon() {
   if (!tray_added_) return;
   NOTIFYICONDATAW data = {};
   data.cbSize = sizeof(data);
@@ -295,7 +295,7 @@ void ForegroundTaskDesktopPlugin::RemoveTrayIcon() {
   tray_added_ = false;
 }
 
-void ForegroundTaskDesktopPlugin::ShowTrayMenu() {
+void ForegroundTaskEverywherePlugin::ShowTrayMenu() {
   HWND hwnd = MainWindow();
   if (hwnd == nullptr) return;
   HMENU menu = CreatePopupMenu();
@@ -337,7 +337,7 @@ void ForegroundTaskDesktopPlugin::ShowTrayMenu() {
   }
 }
 
-std::optional<LRESULT> ForegroundTaskDesktopPlugin::HandleWindowProc(
+std::optional<LRESULT> ForegroundTaskEverywherePlugin::HandleWindowProc(
     HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam) {
   if (message == WM_CLOSE) {
     if (running_ && hide_on_close_ && !allow_close_) {
@@ -370,19 +370,19 @@ std::optional<LRESULT> ForegroundTaskDesktopPlugin::HandleWindowProc(
   return std::nullopt;
 }
 
-void ForegroundTaskDesktopPlugin::ShowMainWindow() {
+void ForegroundTaskEverywherePlugin::ShowMainWindow() {
   HWND hwnd = MainWindow();
   if (hwnd == nullptr) return;
   ShowWindow(hwnd, IsIconic(hwnd) ? SW_RESTORE : SW_SHOW);
   SetForegroundWindow(hwnd);
 }
 
-void ForegroundTaskDesktopPlugin::HideMainWindow() {
+void ForegroundTaskEverywherePlugin::HideMainWindow() {
   HWND hwnd = MainWindow();
   if (hwnd != nullptr) ShowWindow(hwnd, SW_HIDE);
 }
 
-void ForegroundTaskDesktopPlugin::Stop() {
+void ForegroundTaskEverywherePlugin::Stop() {
   bool was_running = running_;
   running_ = false;
   RemoveTrayIcon();
@@ -396,14 +396,14 @@ void ForegroundTaskDesktopPlugin::Stop() {
   }
 }
 
-void ForegroundTaskDesktopPlugin::SetKeepAwake(bool on) {
+void ForegroundTaskEverywherePlugin::SetKeepAwake(bool on) {
   // ES_SYSTEM_REQUIRED keeps the machine from sleeping while idle; the
   // display may still turn off.
   SetThreadExecutionState(on ? (ES_CONTINUOUS | ES_SYSTEM_REQUIRED)
                              : ES_CONTINUOUS);
 }
 
-void ForegroundTaskDesktopPlugin::SetEfficiencyModeAllowed(bool allowed) {
+void ForegroundTaskEverywherePlugin::SetEfficiencyModeAllowed(bool allowed) {
   PROCESS_POWER_THROTTLING_STATE state = {};
   state.Version = PROCESS_POWER_THROTTLING_CURRENT_VERSION;
   // ControlMask set + StateMask clear = always run at full speed (no EcoQoS).
@@ -414,7 +414,7 @@ void ForegroundTaskDesktopPlugin::SetEfficiencyModeAllowed(bool allowed) {
                         sizeof(state));
 }
 
-void ForegroundTaskDesktopPlugin::SetLaunchAtLogin(bool on) {
+void ForegroundTaskEverywherePlugin::SetLaunchAtLogin(bool on) {
   std::wstring name = RunValueName();
   if (on) {
     std::wstring value = L"\"" + ExecutablePath() + L"\" " + kAutostartFlag;
@@ -436,4 +436,4 @@ void ForegroundTaskDesktopPlugin::SetLaunchAtLogin(bool on) {
   }
 }
 
-}  // namespace foreground_task_desktop
+}  // namespace foreground_task_everywhere

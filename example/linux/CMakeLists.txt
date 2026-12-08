@@ -4,10 +4,10 @@ project(runner LANGUAGES CXX)
 
 # The name of the executable created for the application. Change this to change
 # the on-disk name of your application.
-set(BINARY_NAME "foreground_task_desktop_example")
+set(BINARY_NAME "foreground_task_everywhere_example")
 # The unique GTK application identifier for this application. See:
 # https://wiki.gnome.org/HowDoI/ChooseApplicationID
-set(APPLICATION_ID "dev.developerashkan.foreground_task_desktop")
+set(APPLICATION_ID "dev.developerashkan.foreground_task_everywhere")
 
 # Explicitly opt in to modern CMake behaviors to avoid warnings with recent
 # versions of CMake.
@@ -70,7 +70,7 @@ set_target_properties(${BINARY_NAME}
 )
 
 # Enable the test target.
-set(include_foreground_task_desktop_tests TRUE)
+set(include_foreground_task_everywhere_tests TRUE)
 
 # Generated plugin build rules, which manage building the plugins and adding
 # them to the application.

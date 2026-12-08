@@ -133,7 +133,7 @@ packages:
     description: flutter
     source: sdk
     version: "0.0.0"
-  foreground_task_desktop:
+  foreground_task_everywhere:
     dependency: "direct main"
     description:
       path: ".."

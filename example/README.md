@@ -1,6 +1,6 @@
-# foreground_task_desktop_example
+# foreground_task_everywhere_example
 
-Demonstrates how to use the foreground_task_desktop plugin.
+Demonstrates how to use the foreground_task_everywhere plugin.
 
 ## Getting Started
 

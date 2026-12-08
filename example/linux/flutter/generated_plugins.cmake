@@ -3,7 +3,7 @@
 #
 
 list(APPEND FLUTTER_PLUGIN_LIST
-  foreground_task_desktop
+  foreground_task_everywhere
 )
 
 list(APPEND FLUTTER_FFI_PLUGIN_LIST
