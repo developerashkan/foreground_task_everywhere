@@ -124,8 +124,10 @@ The task lives as long as your app's process. It is **not** a Windows service or
 
 ## Status
 
-- **Windows:** tested on Windows Server 2022 with the integration test and the example app, in debug and release builds.
-- **macOS and Linux:** the code is written but **not yet compiled or tested**; CI on macOS and Ubuntu runners is set up for that. Treat them as experimental until it passes.
+- **Windows:** tested on Windows Server 2022 with the integration test and the example app (debug and release), and in CI on `windows-latest`.
+- **macOS:** the integration test passes in CI on `macos-latest` (Apple silicon) and `macos-15-intel`.
+- **Linux:** the integration test passes in CI on `ubuntu-latest` under Xvfb.
+- The CI integration test starts a task, checks repeat events, data both ways, hide/show of the window and stop. Clicking the real tray icon and menu was tested by hand on Windows only.
 - **Web is not supported, on purpose.** A browser tab cannot keep work running after it is closed, hidden tabs are throttled to about one timer per minute, and there is no persistent indicator. A "foreground task" on the web would promise something the browser does not allow.
 
 ## Credits

@@ -6,4 +6,4 @@
 * Tray icon (Windows), menu bar item (macOS) and AppIndicator (Linux), with the notification buttons plus Open and Quit.
 * Efficiency mode / App Nap prevention, `allowWakeLock` and `autoRunOnBoot` (launch at login).
 * The task is restarted if its isolate dies (`allowAutoRestart`).
-* macOS and Linux are untested in this release.
+* Integration test passes in CI on Windows, macOS (arm64 and Intel) and Linux.
