@@ -139,7 +139,9 @@ public class ForegroundTaskEverywherePlugin: NSObject, FlutterPlugin {
     if NSApp.activationPolicy() != .regular {
       NSApp.setActivationPolicy(.regular)
     }
-    NSApp.unhide(nil)
+    // unhide(_:) waits for the app to be activated, which can fail when
+    // another app holds the focus; this one takes effect at once.
+    if NSApp.isHidden { NSApp.unhideWithoutActivation() }
     guard let window = mainWindow() else { return }
     if window.isMiniaturized { window.deminiaturize(nil) }
     window.makeKeyAndOrderFront(nil)

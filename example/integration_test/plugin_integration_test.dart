@@ -47,6 +47,16 @@ void main() {
     Future<void> waitFor(String e) => events.stream
         .firstWhere((x) => x == e)
         .timeout(const Duration(seconds: 15));
+    // Hiding and showing a window is asynchronous on every desktop system,
+    // so wait up to 5 seconds for the expected state.
+    Future<bool> foregroundBecomes(bool expected) async {
+      for (int i = 0; i < 50; i++) {
+        final bool now = await FlutterForegroundTask.isAppOnForeground;
+        if (now == expected) return now;
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+      return FlutterForegroundTask.isAppOnForeground;
+    }
 
     FlutterForegroundTask.init(
       androidNotificationOptions:
@@ -76,12 +86,10 @@ void main() {
     // first check fails if the plugin cannot find the app window at all.
     expect(await FlutterForegroundTask.isAppOnForeground, isTrue);
     FlutterForegroundTask.minimizeApp();
-    await Future<void>.delayed(const Duration(milliseconds: 300));
-    expect(await FlutterForegroundTask.isAppOnForeground, isFalse);
+    expect(await foregroundBecomes(false), isFalse);
     await waitFor('tick');
     FlutterForegroundTask.launchApp();
-    await Future<void>.delayed(const Duration(milliseconds: 300));
-    expect(await FlutterForegroundTask.isAppOnForeground, isTrue);
+    expect(await foregroundBecomes(true), isTrue);
 
     expect(await ForegroundTaskDesktop.wasLaunchedAtLogin(), isFalse);
 
