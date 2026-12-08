@@ -1,13 +1,13 @@
 # foreground_task_desktop
 
-Windows and macOS support for [`flutter_foreground_task`](https://pub.dev/packages/flutter_foreground_task).
+[`flutter_foreground_task`](https://pub.dev/packages/flutter_foreground_task) on **Android, iOS, Windows, macOS and Linux** with one dependency and one API.
 
-`flutter_foreground_task` runs a `TaskHandler` in an Android foreground service (and as far as iOS allows). On desktop it has no implementation. Add this package and the **same code** works on Windows and macOS:
+`flutter_foreground_task` runs a `TaskHandler` in an Android foreground service (and as far as iOS allows). On desktop it has no implementation. Add this package instead, and the **same code** also works on Windows, macOS and Linux:
 
 - the `TaskHandler` runs in its own Dart isolate;
 - **closing the window hides it**, and the task keeps running;
-- a **tray icon (Windows) / menu bar item (macOS)** takes the role of the notification: the title and text become its tooltip, and the notification buttons go into its menu, along with "Open" and "Quit";
-- the app is kept out of **Efficiency mode (Windows 11) / App Nap (macOS)**, and with `allowWakeLock` it also keeps the computer from idle sleep;
+- a **tray icon (Windows) / menu bar item (macOS) / panel indicator (Linux)** takes the role of the notification: the title and text become its tooltip, and the notification buttons go into its menu, along with "Open" and "Quit";
+- the app is kept out of **Efficiency mode (Windows 11) / App Nap (macOS)**, and with `allowWakeLock` it also keeps the computer from idle sleep (all three);
 - `autoRunOnBoot` registers **launch at login**.
 
 This is an unofficial companion package. It is not made by the authors of `flutter_foreground_task`.
@@ -16,11 +16,16 @@ This is an unofficial companion package. It is not made by the authors of `flutt
 
 ```yaml
 dependencies:
-  flutter_foreground_task: ^11.0.3
   foreground_task_desktop: ^0.1.0
 ```
 
-That is all: on Windows and macOS this package registers itself as the implementation of `flutter_foreground_task`. On Android and iOS nothing changes.
+```dart
+import 'package:foreground_task_desktop/foreground_task_desktop.dart';
+```
+
+This package depends on `flutter_foreground_task` and re-exports its whole API. On Android and iOS that package does the work, exactly as before. On Windows, macOS and Linux this package registers itself as its implementation. If you already use `flutter_foreground_task`, you can keep your imports: only the dependency is new.
+
+Linux needs `libayatana-appindicator3-1` (or `libappindicator3-1`) at run time for the panel icon. On GNOME it also needs the AppIndicator extension, which Ubuntu enables by default. Without them the task still runs, but there is no icon and closing the window quits the app.
 
 ## Use
 
@@ -90,19 +95,21 @@ Future<void> main() async {
 
 A foreground service is an Android concept. Desktop systems have no direct equivalent, so here is exactly what you get:
 
-| | Android (upstream) | Windows | macOS |
-|---|---|---|---|
-| Task keeps running when the UI is closed | ✅ | ✅ window is hidden | ✅ window is hidden |
-| Persistent indicator | notification | tray icon + menu | menu bar item + menu |
-| Notification buttons | ✅ | ✅ menu items | ✅ menu items |
-| Notification press | ✅ | ✅ tray click | ✅ item click |
-| Protected from throttling | ✅ | ✅ Efficiency mode off | ✅ App Nap off |
-| `allowWakeLock` | ✅ | ✅ `SetThreadExecutionState` | ✅ `NSProcessInfo` activity |
-| `autoRunOnBoot` | restarts the service | launch at login (`HKCU\…\Run`) | launch at login (`SMAppService`, macOS 13+) |
-| `wasLaunchedAtLogin` | – | ✅ | ❌ always `false` |
-| Task restarted if it crashes (`allowAutoRestart`) | ✅ | ✅ up to 5 times | ✅ up to 5 times |
-| Survives the app being quit or killed | partly | ❌ | ❌ |
-| System toast notification | ✅ | ❌ (tooltip only) | ❌ (tooltip only) |
+| | Android (upstream) | Windows | macOS | Linux |
+|---|---|---|---|---|
+| Task keeps running when the UI is closed | ✅ | ✅ window is hidden | ✅ window is hidden | ✅ window is hidden¹ |
+| Persistent indicator | notification | tray icon + menu | menu bar item + menu | AppIndicator + menu |
+| Notification buttons | ✅ | ✅ menu items | ✅ menu items | ✅ menu items |
+| Notification press | ✅ | ✅ tray click | ✅ item click | ✅ "Open" item / middle click |
+| Protected from throttling | ✅ | ✅ Efficiency mode off | ✅ App Nap off | – (no such throttling) |
+| `allowWakeLock` | ✅ | ✅ `SetThreadExecutionState` | ✅ `NSProcessInfo` activity | ✅ `gtk_application_inhibit` |
+| `autoRunOnBoot` | restarts the service | launch at login (`HKCU\…\Run`) | launch at login (`SMAppService`, macOS 13+) | launch at login (XDG autostart) |
+| `wasLaunchedAtLogin` | – | ✅ | ❌ always `false` | ✅ |
+| Task restarted if it crashes (`allowAutoRestart`) | ✅ | ✅ up to 5 times | ✅ up to 5 times | ✅ up to 5 times |
+| Survives the app being quit or killed | partly | ❌ | ❌ | ❌ |
+| System toast notification | ✅ | ❌ (tooltip only) | ❌ (tooltip only) | ❌ (menu header only) |
+
+¹ Only when the panel indicator is available (see Install).
 
 The task lives as long as your app's process. It is **not** a Windows service or a launchd daemon: if the user quits the app (the "Quit" menu item, Cmd+Q, Task Manager), the task stops. That keeps the model simple and matches what users expect from tray apps.
 
@@ -113,12 +120,13 @@ The task lives as long as your app's process. It is **not** a Windows service or
 - Calls the task makes (`updateService`, `stopService`, …) are forwarded to the main isolate, which owns the native side.
 - Windows: a C++ plugin uses `Shell_NotifyIcon`, a top-level window procedure delegate that turns `WM_CLOSE` into a hide, `SetThreadExecutionState`, `SetProcessInformation(ProcessPowerThrottling)` and the `Run` registry key. Entries the plugin wrote are removed on `stopService`.
 - macOS: a Swift plugin uses `NSStatusItem`, a window delegate that turns close into `orderOut`, `ProcessInfo.beginActivity` and `SMAppService.mainApp`.
+- Linux: a GTK plugin loads libayatana-appindicator at run time, turns `delete-event` into a hide, and uses `gtk_application_inhibit` and `~/.config/autostart`.
 
 ## Status
 
 - **Windows:** tested on Windows Server 2022 with the integration test and the example app, in debug and release builds.
-- **macOS:** the code is written but **not yet compiled or tested**; CI on a macOS runner is set up for that. Treat macOS as experimental until it passes.
-- Linux and web are not supported (yet).
+- **macOS and Linux:** the code is written but **not yet compiled or tested**; CI on macOS and Ubuntu runners is set up for that. Treat them as experimental until it passes.
+- **Web is not supported, on purpose.** A browser tab cannot keep work running after it is closed, hidden tabs are throttled to about one timer per minute, and there is no persistent indicator. A "foreground task" on the web would promise something the browser does not allow.
 
 ## Credits
 

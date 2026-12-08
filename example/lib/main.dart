@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:foreground_task_desktop/foreground_task_desktop.dart';
 
 /// Where the task writes a line every second, so you can see it keeps

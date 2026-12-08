@@ -13,6 +13,7 @@ class DesktopTaskOptions {
     this.quitMenuLabel = 'Quit',
     this.windowsTrayIconPath,
     this.macosStatusIconPath,
+    this.linuxTrayIconPath,
     this.macosHideDockIconWhenHidden = true,
     this.windowsDisableEfficiencyMode = true,
   });
@@ -46,6 +47,10 @@ class DesktopTaskOptions {
   /// image about 18x18 pt) for the menu bar icon. The default is the app icon.
   final String? macosStatusIconPath;
 
+  /// Linux: icon theme name or absolute path for the panel icon. The default
+  /// is the window's icon name, or a generic application icon.
+  final String? linuxTrayIconPath;
+
   /// macOS: hide the Dock icon while the window is hidden, like a menu bar
   /// app. The default is `true`.
   final bool macosHideDockIconWhenHidden;
@@ -62,6 +67,7 @@ class DesktopTaskOptions {
         'quitMenuLabel': quitMenuLabel,
         'windowsTrayIconPath': windowsTrayIconPath,
         'macosStatusIconPath': macosStatusIconPath,
+        'linuxTrayIconPath': linuxTrayIconPath,
         'macosHideDockIconWhenHidden': macosHideDockIconWhenHidden,
         'windowsDisableEfficiencyMode': windowsDisableEfficiencyMode,
       };

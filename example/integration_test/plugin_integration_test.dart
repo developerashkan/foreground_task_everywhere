@@ -2,7 +2,6 @@
 //   flutter test integration_test -d windows
 import 'dart:async';
 
-import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foreground_task_desktop/foreground_task_desktop.dart';

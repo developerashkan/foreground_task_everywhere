@@ -1,5 +1,5 @@
 name: foreground_task_desktop
-description: Windows and macOS support for flutter_foreground_task. Keep a TaskHandler running after the window is closed, with a tray / menu bar icon, sleep and App Nap prevention and launch at login.
+description: flutter_foreground_task on Android, iOS, Windows, macOS and Linux. Keeps a TaskHandler running after the window is closed, with a tray / menu bar icon and launch at login.
 version: 0.1.0
 homepage: https://github.com/developerashkan/foreground_task_desktop
 repository: https://github.com/developerashkan/foreground_task_desktop
@@ -10,6 +10,7 @@ topics:
   - desktop
   - tray
   - windows
+  - linux
 
 environment:
   sdk: ^3.12.0
@@ -33,5 +34,8 @@ flutter:
         pluginClass: ForegroundTaskDesktopPluginCApi
         dartPluginClass: ForegroundTaskDesktop
       macos:
+        pluginClass: ForegroundTaskDesktopPlugin
+        dartPluginClass: ForegroundTaskDesktop
+      linux:
         pluginClass: ForegroundTaskDesktopPlugin
         dartPluginClass: ForegroundTaskDesktop
