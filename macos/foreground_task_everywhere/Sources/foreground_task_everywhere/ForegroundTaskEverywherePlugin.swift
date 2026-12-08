@@ -35,7 +35,7 @@ public class ForegroundTaskEverywherePlugin: NSObject, FlutterPlugin {
   private var showQuitItem = true
   private var quitLabel = "Quit"
   private var iconPath: String?
-  private var hideDockIconWhenHidden = true
+  private var hideDockIconWhenHidden = false
 
   private static let loginItemDefaultsKey = "foreground_task_everywhere.registeredLoginItem"
 
@@ -80,8 +80,7 @@ public class ForegroundTaskEverywherePlugin: NSObject, FlutterPlugin {
       hideMainWindow()
       result(nil)
     case "isWindowVisible":
-      let window = mainWindow()
-      result((window?.isVisible ?? false) && !(window?.isMiniaturized ?? true))
+      result(isMainWindowVisible())
     case "quitApp":
       allowClose = true
       stop()
@@ -140,17 +139,26 @@ public class ForegroundTaskEverywherePlugin: NSObject, FlutterPlugin {
     if NSApp.activationPolicy() != .regular {
       NSApp.setActivationPolicy(.regular)
     }
+    NSApp.unhide(nil)
     guard let window = mainWindow() else { return }
     if window.isMiniaturized { window.deminiaturize(nil) }
     window.makeKeyAndOrderFront(nil)
     NSApp.activate(ignoringOtherApps: true)
   }
 
+  // Hides the whole app (like Cmd+H) rather than ordering the window out.
+  // With the default Flutter template, which terminates after the last
+  // window closes, ordering out the only window makes AppKit quit the app.
   private func hideMainWindow() {
-    mainWindow()?.orderOut(nil)
+    NSApp.hide(nil)
     if running && hideDockIconWhenHidden {
       NSApp.setActivationPolicy(.accessory)
     }
+  }
+
+  private func isMainWindowVisible() -> Bool {
+    guard let window = mainWindow() else { return false }
+    return window.isVisible && !window.isMiniaturized && !NSApp.isHidden
   }
 
   // MARK: - Status item
@@ -290,7 +298,7 @@ public class ForegroundTaskEverywherePlugin: NSObject, FlutterPlugin {
     updateActivity()
     setLaunchAtLogin(false)
     // Without the status item a hidden window could not be reached any more.
-    if wasRunning && !allowClose, let window = mainWindow(), !window.isVisible {
+    if wasRunning && !allowClose && !isMainWindowVisible() {
       showMainWindow()
     }
   }

@@ -14,7 +14,7 @@ class DesktopTaskOptions {
     this.windowsTrayIconPath,
     this.macosStatusIconPath,
     this.linuxTrayIconPath,
-    this.macosHideDockIconWhenHidden = true,
+    this.macosHideDockIconWhenHidden = false,
     this.windowsDisableEfficiencyMode = true,
   });
 
@@ -51,8 +51,11 @@ class DesktopTaskOptions {
   /// is the window's icon name, or a generic application icon.
   final String? linuxTrayIconPath;
 
-  /// macOS: hide the Dock icon while the window is hidden, like a menu bar
-  /// app. The default is `true`.
+  /// macOS: also hide the Dock icon while the app is hidden, like a menu bar
+  /// app. The default is `false`: with the default Flutter template
+  /// (`applicationShouldTerminateAfterLastWindowClosed` returns `true`),
+  /// switching to an accessory app can make AppKit quit it. Turn it on only
+  /// if your AppDelegate returns `false` there.
   final bool macosHideDockIconWhenHidden;
 
   /// Windows 11: opt the process out of "Efficiency mode" (EcoQoS), which

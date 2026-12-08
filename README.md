@@ -72,7 +72,7 @@ ForegroundTaskDesktop.configure(const DesktopTaskOptions(
   quitMenuLabel: 'Quit',               // keep a way out for the user
   windowsTrayIconPath: r'C:\path\icon.ico',
   macosStatusIconPath: '/path/to/template.png',
-  macosHideDockIconWhenHidden: true,
+  macosHideDockIconWhenHidden: false,  // see the API docs first
 ));
 ```
 
@@ -97,7 +97,7 @@ A foreground service is an Android concept. Desktop systems have no direct equiv
 
 | | Android (upstream) | Windows | macOS | Linux |
 |---|---|---|---|---|
-| Task keeps running when the UI is closed | ✅ | ✅ window is hidden | ✅ window is hidden | ✅ window is hidden¹ |
+| Task keeps running when the UI is closed | ✅ | ✅ window is hidden | ✅ app is hidden (Cmd+H) | ✅ window is hidden¹ |
 | Persistent indicator | notification | tray icon + menu | menu bar item + menu | AppIndicator + menu |
 | Notification buttons | ✅ | ✅ menu items | ✅ menu items | ✅ menu items |
 | Notification press | ✅ | ✅ tray click | ✅ item click | ✅ "Open" item / middle click |
@@ -119,7 +119,7 @@ The task lives as long as your app's process. It is **not** a Windows service or
 - The repeat timer follows the Android implementation: `once` fires right after `onStart`, and `repeat(ms)` waits one interval before the first event.
 - Calls the task makes (`updateService`, `stopService`, …) are forwarded to the main isolate, which owns the native side.
 - Windows: a C++ plugin uses `Shell_NotifyIcon`, a top-level window procedure delegate that turns `WM_CLOSE` into a hide, `SetThreadExecutionState`, `SetProcessInformation(ProcessPowerThrottling)` and the `Run` registry key. Entries the plugin wrote are removed on `stopService`.
-- macOS: a Swift plugin uses `NSStatusItem`, a window delegate that turns close into `orderOut`, `ProcessInfo.beginActivity` and `SMAppService.mainApp`.
+- macOS: a Swift plugin uses `NSStatusItem`, a window delegate that turns close into hiding the app (`NSApp.hide`), `ProcessInfo.beginActivity` and `SMAppService.mainApp`.
 - Linux: a GTK plugin loads libayatana-appindicator at run time, turns `delete-event` into a hide, and uses `gtk_application_inhibit` and `~/.config/autostart`.
 
 ## Status
