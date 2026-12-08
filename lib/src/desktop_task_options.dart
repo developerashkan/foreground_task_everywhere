@@ -1,0 +1,68 @@
+/// Desktop-only settings for `foreground_task_desktop`.
+///
+/// `flutter_foreground_task` has no place for desktop options in its API, so
+/// set them once with `ForegroundTaskDesktop.configure` before you call
+/// `FlutterForegroundTask.startService`. All fields have sensible defaults,
+/// so you only need this if you want to change something.
+class DesktopTaskOptions {
+  const DesktopTaskOptions({
+    this.hideWindowOnClose = true,
+    this.showOpenMenuItem = true,
+    this.openMenuLabel = 'Open',
+    this.showQuitMenuItem = true,
+    this.quitMenuLabel = 'Quit',
+    this.windowsTrayIconPath,
+    this.macosStatusIconPath,
+    this.macosHideDockIconWhenHidden = true,
+    this.windowsDisableEfficiencyMode = true,
+  });
+
+  /// While the service runs, closing the main window hides it instead of
+  /// quitting the app, so the task keeps running. The window comes back when
+  /// the tray / menu bar icon is clicked or `FlutterForegroundTask.launchApp`
+  /// is called. The default is `true`.
+  final bool hideWindowOnClose;
+
+  /// Adds an item to the tray / menu bar menu that shows the window.
+  final bool showOpenMenuItem;
+
+  /// The label of the "open" menu item.
+  final String openMenuLabel;
+
+  /// Adds an item to the tray / menu bar menu that stops the service
+  /// (calling `TaskHandler.onDestroy`) and quits the app. Without it, a user
+  /// whose window is hidden has no way to quit, so keep it unless you add
+  /// your own way out (for example a notification button).
+  final bool showQuitMenuItem;
+
+  /// The label of the "quit" menu item.
+  final String quitMenuLabel;
+
+  /// Windows: absolute path to an `.ico` file for the tray icon.
+  /// The default is the icon of the app's executable.
+  final String? windowsTrayIconPath;
+
+  /// macOS: absolute path to an image (PNG or PDF, ideally a black template
+  /// image about 18x18 pt) for the menu bar icon. The default is the app icon.
+  final String? macosStatusIconPath;
+
+  /// macOS: hide the Dock icon while the window is hidden, like a menu bar
+  /// app. The default is `true`.
+  final bool macosHideDockIconWhenHidden;
+
+  /// Windows 11: opt the process out of "Efficiency mode" (EcoQoS), which
+  /// otherwise slows down hidden apps. The default is `true`.
+  final bool windowsDisableEfficiencyMode;
+
+  Map<String, dynamic> toJson() => {
+        'hideWindowOnClose': hideWindowOnClose,
+        'showOpenMenuItem': showOpenMenuItem,
+        'openMenuLabel': openMenuLabel,
+        'showQuitMenuItem': showQuitMenuItem,
+        'quitMenuLabel': quitMenuLabel,
+        'windowsTrayIconPath': windowsTrayIconPath,
+        'macosStatusIconPath': macosStatusIconPath,
+        'macosHideDockIconWhenHidden': macosHideDockIconWhenHidden,
+        'windowsDisableEfficiencyMode': windowsDisableEfficiencyMode,
+      };
+}

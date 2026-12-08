@@ -1,0 +1,94 @@
+// Runs on a real Windows or macOS host:
+//   flutter test integration_test -d windows
+import 'dart:async';
+
+import 'package:flutter_foreground_task/flutter_foreground_task.dart';
+import 'package:flutter_foreground_task/flutter_foreground_task_platform_interface.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:foreground_task_desktop/foreground_task_desktop.dart';
+import 'package:integration_test/integration_test.dart';
+
+@pragma('vm:entry-point')
+void itCallback() => FlutterForegroundTask.setTaskHandler(_ItHandler());
+
+class _ItHandler extends TaskHandler {
+  int _n = 0;
+
+  @override
+  Future<void> onStart(DateTime timestamp, TaskStarter starter) async =>
+      FlutterForegroundTask.sendDataToMain('start');
+
+  @override
+  void onRepeatEvent(DateTime timestamp) {
+    _n++;
+    // Exercises the task -> main -> native update path.
+    FlutterForegroundTask.updateService(notificationText: 'tick $_n');
+    FlutterForegroundTask.sendDataToMain('tick');
+  }
+
+  @override
+  Future<void> onDestroy(DateTime timestamp, bool isTimeout) async =>
+      FlutterForegroundTask.sendDataToMain('destroy');
+
+  @override
+  void onReceiveData(Object data) =>
+      FlutterForegroundTask.sendDataToMain('echo:$data');
+}
+
+void main() {
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('service runs a task with the real native side',
+      (tester) async {
+    expect(FlutterForegroundTaskPlatform.instance, isA<ForegroundTaskDesktop>());
+
+    final StreamController<Object> events = StreamController.broadcast();
+    FlutterForegroundTask.initCommunicationPort();
+    FlutterForegroundTask.addTaskDataCallback(events.add);
+    Future<void> waitFor(String e) => events.stream
+        .firstWhere((x) => x == e)
+        .timeout(const Duration(seconds: 15));
+
+    FlutterForegroundTask.init(
+      androidNotificationOptions:
+          AndroidNotificationOptions(channelId: 'it', channelName: 'it'),
+      iosNotificationOptions: const IOSNotificationOptions(),
+      foregroundTaskOptions: ForegroundTaskOptions(
+          eventAction: ForegroundTaskEventAction.repeat(200)),
+    );
+
+    final Future<void> started = waitFor('start');
+    final ServiceRequestResult r = await FlutterForegroundTask.startService(
+      notificationTitle: 'Integration test',
+      notificationText: 'starting',
+      notificationButtons: const [NotificationButton(id: 'a', text: 'A')],
+      callback: itCallback,
+    );
+    expect(r, isA<ServiceRequestSuccess>());
+    await started;
+    await waitFor('tick');
+    await waitFor('tick');
+
+    final Future<void> echo = waitFor('echo:hello');
+    FlutterForegroundTask.sendDataToTask('hello');
+    await echo;
+
+    // The window can be hidden and shown again while the task runs.
+    FlutterForegroundTask.minimizeApp();
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    expect(await FlutterForegroundTask.isAppOnForeground, isFalse);
+    await waitFor('tick');
+    FlutterForegroundTask.launchApp();
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    expect(await FlutterForegroundTask.isAppOnForeground, isTrue);
+
+    expect(await ForegroundTaskDesktop.wasLaunchedAtLogin(), isFalse);
+
+    final Future<void> destroyed = waitFor('destroy');
+    expect(await FlutterForegroundTask.stopService(),
+        isA<ServiceRequestSuccess>());
+    await destroyed;
+    expect(await FlutterForegroundTask.isRunningService, isFalse);
+    await events.close();
+  });
+}
