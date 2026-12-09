@@ -48,6 +48,11 @@ class _StuckHandler extends TaskHandler {
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  // The task's engine runs this file's code in a second isolate. Let it be
+  // destroyed before the run ends, so flutter test reads the results from
+  // the right isolate (it lost them, or waited forever, otherwise).
+  tearDownAll(() => Future<void>.delayed(const Duration(seconds: 6)));
   final bool android = Platform.isAndroid;
 
   final StreamController<Object> events = StreamController.broadcast();

@@ -80,6 +80,36 @@ To use `autoRunOnBoot` or `autoRunOnMyPackageReplaced`, also add the boot receiv
 
 Android 15 lets `dataSync` and `mediaProcessing` run only 6 hours in 24 (the count restarts when the app comes to the front). Other types have no such limit. For an app that stays connected to a watch or another Bluetooth device, use `connectedDevice` (declare `FOREGROUND_SERVICE_CONNECTED_DEVICE` and have a Bluetooth permission such as `BLUETOOTH_CONNECT` granted). If you start with `dataSync` too, the service keeps running with `connectedDevice` when the `dataSync` time is up, and `onServiceTimeout` tells your task.
 
+### Staying connected (watch, Bluetooth, sensors)
+
+For an app that must stay connected for hours, such as a watch companion:
+
+- **Service type.** Use `connectedDevice` (see "Which service type?" above); it has no time limit on Android 15.
+- **Manufacturer battery killers.** Xiaomi, Huawei, Oppo, Vivo, Samsung and others stop background apps, foreground services included, unless the user allows the app on their own screen ([#343](https://github.com/Dev-hwang/flutter_foreground_task/issues/343), [dontkillmyapp.com](https://dontkillmyapp.com)). Explain why, then open it:
+
+  ```dart
+  if (await FlutterForegroundTask.isManufacturerBackgroundSettingsAvailable) {
+    await FlutterForegroundTask.openManufacturerBackgroundSettings();
+  }
+  // Also: FlutterForegroundTask.requestIgnoreBatteryOptimization()
+  ```
+
+- **Wake lock.** `allowWakeLock` (default `true`) keeps the CPU on for as long as the service runs, which costs battery. Bluetooth data wakes the CPU by itself, so a Bluetooth app can usually set `allowWakeLock: false`. Keep it on if `onRepeatEvent` must fire on time while the screen is off. `allowWifiLock` is only for apps that stream over Wi-Fi.
+- **Plugins in the task.** The task runs in its own Flutter engine, which has no Activity. Do what needs one (permission prompts, asking to turn Bluetooth on, scanning UI) in the app's UI, and keep connecting, reading and notifications in the task ([#341](https://github.com/Dev-hwang/flutter_foreground_task/issues/341)). Plugins that keep process-wide state and break when a second engine goes away can be left out of the task's engine with `ForegroundTaskOptions(androidExcludedPlugins: [...])` ([#353](https://github.com/Dev-hwang/flutter_foreground_task/issues/353)).
+- **Opening the app again** while the service runs ([#365](https://github.com/Dev-hwang/flutter_foreground_task/issues/365)). The service keeps running when the UI closes. When the UI opens again, attach to it instead of starting it a second time:
+
+  ```dart
+  FlutterForegroundTask.initCommunicationPort();
+  FlutterForegroundTask.addTaskDataCallback(onDataFromTask);
+  if (await FlutterForegroundTask.isRunningService) {
+    FlutterForegroundTask.sendDataToTask('ui-opened'); // the task can answer with its state
+  } else {
+    await FlutterForegroundTask.startService(/* ... */);
+  }
+  ```
+
+- **Why the task runs on the UI thread.** Since Flutter 3.29, Android runs every Flutter engine's Dart code on the app's main thread, and Flutter 3.47 offers no way to turn that off. A background isolate would not help a Bluetooth app: Flutter only delivers messages from plugins to the main isolate of an engine, so Bluetooth data would never reach it. Keep the task's work light and move heavy processing to `Isolate.run` ([#352](https://github.com/Dev-hwang/flutter_foreground_task/issues/352)).
+
 ### iOS
 
 In `ios/Runner/Info.plist`:
