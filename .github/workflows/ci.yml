@@ -90,8 +90,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 29: before the foreground service type rules; 34: with them.
-        api-level: [29, 34]
+        # 29: before the foreground service type rules; 34: with them;
+        # 35: with the dataSync time limit.
+        api-level: [29, 34, 35]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:

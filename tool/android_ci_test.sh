@@ -4,11 +4,19 @@
 cd "$(dirname "$0")/../example"
 PKG=io.github.developerashkan.foreground_task_everywhere_example
 adb root >/dev/null 2>&1; sleep 2
+API=$(adb shell getprop ro.build.version.sdk | tr -d '\r')
+FILES="integration_test/plugin_integration_test.dart integration_test/android_fixes_test.dart"
+if [ "$API" -ge 35 ]; then
+  # Android 15 time limits: give dataSync 15 s instead of 6 h.
+  adb shell device_config set_sync_disabled_for_tests persistent
+  adb shell device_config put activity_manager data_sync_fgs_timeout_duration 15000
+  FILES="$FILES integration_test/android15_timeout_test.dart integration_test/android15_switch_test.dart"
+fi
 status=0
 run_file() {
   t=$1
   adb logcat -c
-  flutter test "$t" -d emulator-5554 &
+  flutter test "$t" -d emulator-5554 --dart-define=ANDROID_API=$API &
   job=$!
   for i in $(seq 1 360); do kill -0 $job 2>/dev/null || break; sleep 1; done
   if kill -0 $job 2>/dev/null; then
@@ -53,7 +61,7 @@ PY
 # A run that hangs is retried once: the hang seen on the API 34 emulator
 # froze the test's main isolate while the app and the service kept running,
 # and never happened with the Dart Development Service off.
-for t in integration_test/plugin_integration_test.dart integration_test/android_fixes_test.dart; do
+for t in $FILES; do
   run_file "$t"; r=$?
   if [ $r -eq 2 ]; then
     echo "::warning::$t hung on the emulator; running it again"

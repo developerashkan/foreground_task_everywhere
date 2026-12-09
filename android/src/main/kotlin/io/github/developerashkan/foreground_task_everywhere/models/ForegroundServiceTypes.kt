@@ -45,6 +45,20 @@ data class ForegroundServiceTypes(val value: Int) {
             }
         }
 
+        /** Stores the types of an updateService call, if it has any. */
+        fun updateData(context: Context, map: Map<*, *>?) {
+            if (map?.containsKey(PreferencesKey.FOREGROUND_SERVICE_TYPES) != true) return
+            val serviceTypes = map[PreferencesKey.FOREGROUND_SERVICE_TYPES] as? List<*> ?: return
+            var value = 0
+            for (serviceType in serviceTypes) {
+                getForegroundServiceTypeFlag(serviceType)?.let { value = value or it }
+            }
+            if (value > 0) setValue(context, value)
+        }
+
+        /** The Dart ForegroundServiceTypes.rawValue of a single type flag. */
+        fun dartIndexOf(flag: Int): Int? = (0..13).firstOrNull { getForegroundServiceTypeFlag(it) == flag }
+
         /** Stores [value] (a set of ServiceInfo.FOREGROUND_SERVICE_TYPE_* flags). */
         fun setValue(context: Context, value: Int) {
             val prefs = context.getSharedPreferences(

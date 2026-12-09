@@ -202,6 +202,7 @@ class TaskIsolatePlatform extends FlutterForegroundTaskPlatform {
     List<NotificationButton>? notificationButtons,
     String? notificationInitialRoute,
     Function? callback,
+    List<ForegroundServiceTypes>? serviceTypes,
   }) async {
     _send(
       kUpdate,

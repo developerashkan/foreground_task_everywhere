@@ -92,6 +92,9 @@ class ForegroundService : Service() {
     // Whether startForeground() has been called for the current start.
     private var isForeground: Boolean = false
 
+    // The types the service is running with right now.
+    private var startedTypes: Int = 0
+
     private var wakeLock: PowerManager.WakeLock? = null
     private var wifiLock: WifiManager.WifiLock? = null
 
@@ -175,6 +178,7 @@ class ForegroundService : Service() {
                     createForegroundTask()
                 }
                 ForegroundServiceAction.API_UPDATE -> {
+                    changeServiceTypesIfRequested()
                     updateNotification()
                     val prevCallbackHandle = prevForegroundTaskData?.callbackHandle
                     val currCallbackHandle = foregroundTaskData.callbackHandle
@@ -246,17 +250,51 @@ class ForegroundService : Service() {
 
     override fun onTimeout(startId: Int) {
         super.onTimeout(startId)
+        // Android 15+ also calls onTimeout(startId, fgsType), handled below.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) return
         isTimeout = true
         stopForegroundService()
         Log.e(TAG, "The service(id: $startId) timed out and was terminated by the system.")
     }
 
+    /**
+     * Android 15 gives dataSync and mediaProcessing 6 hours in 24. When one
+     * runs out, the service used to stop even if it also had a type without a
+     * limit, such as connectedDevice (upstream issues #350, #345). Now it goes
+     * on with its other types, and the task hears about it in
+     * onServiceTimeout.
+     */
     @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
     override fun onTimeout(startId: Int, fgsType: Int) {
         super.onTimeout(startId, fgsType)
+        ForegroundServiceTypes.dartIndexOf(fgsType)?.let { task?.invokeMethod("onServiceTimeout", it) }
+        val remaining = ServiceTypePermissions.granted(this, startedTypes and fgsType.inv())
+        if (remaining != 0) {
+            try {
+                startForeground(notificationOptions.serviceId, createNotification(), remaining)
+                startedTypes = remaining
+                Log.w(TAG, "Service type $fgsType timed out; running on with types $remaining.")
+                return
+            } catch (e: Exception) {
+                Log.w(TAG, "Could not go on without the timed-out type: ${e.message}")
+            }
+        }
         isTimeout = true
         stopForegroundService()
         Log.e(TAG, "The service(id: $startId) timed out and was terminated by the system.")
+    }
+
+    /** updateService(serviceTypes:) switches types without stopping the service. */
+    private fun changeServiceTypesIfRequested() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || !isForeground) return
+        val requested = ServiceTypePermissions.resolve(this, foregroundServiceTypes.value)
+        if (requested == 0 || requested == startedTypes) return
+        try {
+            startForegroundWithAllowedTypes(notificationOptions.serviceId, createNotification())
+            Log.d(TAG, "Service types changed to $startedTypes.")
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not change the service types; keeping $startedTypes: ${e.message}")
+        }
     }
 
     private fun loadDataFromPreferences() {
@@ -322,6 +360,7 @@ class ForegroundService : Service() {
         val requested = ServiceTypePermissions.resolve(this, foregroundServiceTypes.value)
         if (requested == 0) {
             startForeground(serviceId, notification, foregroundServiceTypes.value)
+            startedTypes = 0
             return
         }
         val allowed = ServiceTypePermissions.granted(this, requested)
@@ -330,7 +369,9 @@ class ForegroundService : Service() {
                 "(requested $requested, allowed $allowed).")
         }
         try {
-            startForeground(serviceId, notification, if (allowed != 0) allowed else requested)
+            val types = if (allowed != 0) allowed else requested
+            startForeground(serviceId, notification, types)
+            startedTypes = types
             return
         } catch (e: Exception) {
             Log.w(TAG, "startForeground with types $allowed failed: ${e.message}")
@@ -346,6 +387,7 @@ class ForegroundService : Service() {
             }
         }
         if (started == 0) throw lastError ?: IllegalStateException("No service type could be started.")
+        startedTypes = started
     }
 
     private fun stopForegroundService() {

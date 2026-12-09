@@ -80,8 +80,10 @@ class MethodChannelFlutterForegroundTask extends FlutterForegroundTaskPlatform {
     List<NotificationButton>? notificationButtons,
     String? notificationInitialRoute,
     Function? callback,
+    List<ForegroundServiceTypes>? serviceTypes,
   }) async {
     final Map<String, dynamic> optionsJson = ServiceUpdateOptions(
+      serviceTypes: serviceTypes,
       foregroundTaskOptions: foregroundTaskOptions,
       notificationContentTitle: notificationTitle,
       notificationContentText: notificationText,
@@ -141,6 +143,9 @@ class MethodChannelFlutterForegroundTask extends FlutterForegroundTaskPlatform {
       case 'onDestroy':
         final bool isTimeout = call.arguments ?? false;
         await handler.onDestroy(timestamp, isTimeout);
+        break;
+      case 'onServiceTimeout':
+        handler.onServiceTimeout(ForegroundServiceTypes(call.arguments as int));
         break;
       case 'onReceiveData':
         dynamic data = call.arguments;

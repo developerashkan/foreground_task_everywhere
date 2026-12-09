@@ -75,6 +75,7 @@ class ForegroundServiceManager {
 		val nIntent = ServiceIntents.create(context, ForegroundServiceAction.API_UPDATE, false)
 		val argsMap = arguments as? Map<*, *>
 		ForegroundServiceStatus.setData(context, ForegroundServiceAction.API_UPDATE)
+		ForegroundServiceTypes.updateData(context, argsMap)
 		ForegroundTaskOptions.updateData(context, argsMap)
 		ForegroundTaskData.updateData(context, argsMap)
 		NotificationContent.updateData(context, argsMap)

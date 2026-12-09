@@ -163,6 +163,11 @@ class FlutterForegroundTask {
     List<NotificationButton>? notificationButtons,
     String? notificationInitialRoute,
     Function? callback,
+
+    /// Android: switches the running service to these types without
+    /// stopping it, e.g. from `dataSync` to `connectedDevice` before the
+    /// Android 15 time limit. Types whose permissions are missing are left out.
+    List<ForegroundServiceTypes>? serviceTypes,
   }) async {
     try {
       if (!(await isRunningService)) {
@@ -177,6 +182,7 @@ class FlutterForegroundTask {
         notificationButtons: notificationButtons,
         notificationInitialRoute: notificationInitialRoute,
         callback: callback,
+        serviceTypes: serviceTypes,
       );
 
       return const ServiceRequestSuccess();

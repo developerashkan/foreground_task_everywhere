@@ -147,6 +147,7 @@ class ForegroundTaskDesktop extends FlutterForegroundTaskPlatform
     List<NotificationButton>? notificationButtons,
     String? notificationInitialRoute,
     Function? callback,
+    List<ForegroundServiceTypes>? serviceTypes,
   }) => _applyUpdate(
     encodeUpdate(
       options: foregroundTaskOptions,

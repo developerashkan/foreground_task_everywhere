@@ -72,8 +72,10 @@ class ServiceUpdateOptions {
     this.notificationButtons,
     this.notificationInitialRoute,
     this.callback,
+    this.serviceTypes,
   });
 
+  final List<ForegroundServiceTypes>? serviceTypes;
   final ForegroundTaskOptions? foregroundTaskOptions;
   final String? notificationContentTitle;
   final String? notificationContentText;
@@ -89,6 +91,8 @@ class ServiceUpdateOptions {
       'icon': notificationIcon?.toJson(),
       'buttons': notificationButtons?.map((e) => e.toJson()).toList(),
       'initialRoute': notificationInitialRoute,
+      if (serviceTypes != null)
+        'serviceTypes': serviceTypes!.map((e) => e.rawValue).toList(),
     };
 
     if (foregroundTaskOptions != null) {

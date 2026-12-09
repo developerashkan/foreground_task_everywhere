@@ -30,6 +30,18 @@ abstract class TaskHandler {
   ///
   /// - iOS: only work iOS 12+
   void onNotificationDismissed() {}
+
+  /// Called when Android ends the time a service type may run in the
+  /// foreground (Android 15+: `dataSync` and `mediaProcessing` may run 6
+  /// hours in 24, and the counter restarts when the app comes to the front).
+  ///
+  /// If the service was started with other types too (for example
+  /// `dataSync` and `connectedDevice`), it keeps running with those and this
+  /// is the only call. Otherwise the service stops next and [onDestroy] is
+  /// called with `isTimeout: true`.
+  ///
+  /// - AOS: only work Android 15+
+  void onServiceTimeout(ForegroundServiceTypes type) {}
 }
 
 /// The starter that started the task.
