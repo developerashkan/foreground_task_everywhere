@@ -78,10 +78,17 @@ void main() {
     await started;
   }
 
+  Future<void> stopped() async {
+    for (int k = 0; k < 100 && await FlutterForegroundTask.isRunningService; k++) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+  }
+
   Future<void> stop() async {
     if (await FlutterForegroundTask.isRunningService) {
       await FlutterForegroundTask.stopService();
     }
+    await stopped();
   }
 
   tearDown(stop);
@@ -116,9 +123,7 @@ void main() {
       // Both commands reach the service before it handles the first one.
       unawaited(platform.restartService());
       await platform.stopService();
-      for (int k = 0; k < 50 && await FlutterForegroundTask.isRunningService; k++) {
-        await Future<void>.delayed(const Duration(milliseconds: 100));
-      }
+      await stopped();
     }
     // Android crashes the app about 10 s after a start that never reached
     // startForeground(); still being here after that means it did not.
@@ -130,7 +135,7 @@ void main() {
       (tester) async {
     init();
     await start(stuckCallback);
-    await FlutterForegroundTask.stopService();
+    await stop();
     await start(tickCallback);
     await waitFor('tick');
   }, skip: !android);

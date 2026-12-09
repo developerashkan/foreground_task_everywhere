@@ -124,7 +124,7 @@ jobs:
           target: google_apis
           disable-animations: true
           working-directory: example
-          script: flutter test integration_test -d emulator-5554
+          script: bash ../tool/android_ci_test.sh
 
   ios:
     runs-on: macos-15-intel
