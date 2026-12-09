@@ -564,6 +564,16 @@ class ForegroundService : Service() {
 
     private var startTimeouts = 0
 
+    /**
+     * A notification with no task behind it helps nobody, so the service
+     * stops (and is not restarted) instead of staying a "zombie" (upstream
+     * issues #340, #366).
+     */
+    private fun stopWithoutTask() {
+        ForegroundServiceStatus.setData(this, ForegroundServiceAction.API_STOP)
+        stopForegroundService()
+    }
+
     private fun createForegroundTask(resetStartTimeouts: Boolean = true) {
         destroyForegroundTask()
         if (resetStartTimeouts) startTimeouts = 0
@@ -581,9 +591,11 @@ class ForegroundService : Service() {
                     Log.w(TAG, "Recreating the task (attempt $startTimeouts of 3).")
                     createForegroundTask(resetStartTimeouts = false)
                 } else {
-                    Log.e(TAG, "The task did not start after 3 attempts.")
+                    Log.e(TAG, "The task did not start after 3 attempts; stopping the service.")
+                    stopWithoutTask()
                 }
-            }
+            },
+            onCallbackMissing = { stopWithoutTask() }
         )
     }
 

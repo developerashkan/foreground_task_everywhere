@@ -212,6 +212,26 @@ class MethodChannelFlutterForegroundTask extends FlutterForegroundTaskPlatform {
   }
 
   @override
+  Future<bool> get isManufacturerBackgroundSettingsAvailable async {
+    if (platform.isAndroid) {
+      return await mMDChannel
+              .invokeMethod<bool>('isManufacturerBackgroundSettingsAvailable') ??
+          false;
+    }
+    return false;
+  }
+
+  @override
+  Future<bool> openManufacturerBackgroundSettings() async {
+    if (platform.isAndroid) {
+      return await mMDChannel
+              .invokeMethod<bool>('openManufacturerBackgroundSettings') ??
+          false;
+    }
+    return false;
+  }
+
+  @override
   Future<bool> get isIgnoringBatteryOptimizations async {
     if (platform.isAndroid) {
       return await mMDChannel.invokeMethod('isIgnoringBatteryOptimizations');

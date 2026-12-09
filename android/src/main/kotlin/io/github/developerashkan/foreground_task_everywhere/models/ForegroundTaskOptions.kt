@@ -14,6 +14,16 @@ data class ForegroundTaskOptions(
     val stopWithTask: Boolean?
 ) {
     companion object {
+        private const val EXCLUDED_PLUGINS = "androidExcludedPlugins"
+
+        private fun excludedPluginsOf(map: Map<*, *>?): Set<String>? =
+            (map?.get(EXCLUDED_PLUGINS) as? List<*>)?.mapNotNull { it as? String }?.toSet()
+
+        /** Class names of plugins not to register in the service engine. */
+        fun getExcludedPlugins(context: Context): Set<String> =
+            context.getSharedPreferences(PrefsKey.FOREGROUND_TASK_OPTIONS_PREFS, Context.MODE_PRIVATE)
+                .getStringSet(EXCLUDED_PLUGINS, null) ?: emptySet()
+
         fun getData(context: Context): ForegroundTaskOptions {
             val prefs = context.getSharedPreferences(
                 PrefsKey.FOREGROUND_TASK_OPTIONS_PREFS, Context.MODE_PRIVATE)
@@ -79,6 +89,7 @@ data class ForegroundTaskOptions(
                 putBoolean(PrefsKey.ALLOW_WIFI_LOCK, allowWifiLock)
                 putBoolean(PrefsKey.ALLOW_AUTO_RESTART, allowAutoRestart)
                 stopWithTask?.let { putBoolean(PrefsKey.STOP_WITH_TASK, it) } ?: remove(PrefsKey.STOP_WITH_TASK)
+                putStringSet(EXCLUDED_PLUGINS, excludedPluginsOf(map) ?: emptySet())
                 commit()
             }
         }
@@ -108,6 +119,7 @@ data class ForegroundTaskOptions(
                 allowWifiLock?.let { putBoolean(PrefsKey.ALLOW_WIFI_LOCK, it) }
                 allowAutoRestart?.let { putBoolean(PrefsKey.ALLOW_AUTO_RESTART, it) }
                 stopWithTask?.let { putBoolean(PrefsKey.STOP_WITH_TASK, it) } ?: remove(PrefsKey.STOP_WITH_TASK)
+                excludedPluginsOf(map)?.let { putStringSet(EXCLUDED_PLUGINS, it) }
                 commit()
             }
         }

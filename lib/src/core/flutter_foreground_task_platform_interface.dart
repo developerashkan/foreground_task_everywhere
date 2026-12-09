@@ -112,6 +112,10 @@ abstract class FlutterForegroundTaskPlatform extends PlatformInterface {
     throw UnimplementedError('wakeUpScreen() has not been implemented.');
   }
 
+  Future<bool> get isManufacturerBackgroundSettingsAvailable async => false;
+
+  Future<bool> openManufacturerBackgroundSettings() async => false;
+
   Future<bool> get isIgnoringBatteryOptimizations {
     throw UnimplementedError(
       'isIgnoringBatteryOptimizations has not been implemented.',

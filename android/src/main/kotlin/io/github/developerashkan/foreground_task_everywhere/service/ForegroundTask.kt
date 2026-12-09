@@ -9,6 +9,7 @@ import io.github.developerashkan.foreground_task_everywhere.FlutterForegroundTas
 import io.github.developerashkan.foreground_task_everywhere.models.ForegroundServiceAction
 import io.github.developerashkan.foreground_task_everywhere.models.ForegroundServiceStatus
 import io.github.developerashkan.foreground_task_everywhere.models.ForegroundTaskData
+import io.github.developerashkan.foreground_task_everywhere.models.ForegroundTaskOptions
 import io.github.developerashkan.foreground_task_everywhere.models.ForegroundTaskEventAction
 import io.github.developerashkan.foreground_task_everywhere.models.ForegroundTaskEventType
 import io.flutter.FlutterInjector
@@ -33,6 +34,8 @@ class ForegroundTask(
     private val taskLifecycleListener: FlutterForegroundTaskLifecycleListener,
     /** Called when the Dart task does not start in time (see [START_TIMEOUT_MS]). */
     private val onStartTimeout: (() -> Unit)? = null,
+    /** Called when the task callback cannot be found (see below). */
+    private val onCallbackMissing: (() -> Unit)? = null,
 ) : MethodChannel.MethodCallHandler {
     companion object {
         private val TAG = ForegroundTask::class.java.simpleName
@@ -69,7 +72,12 @@ class ForegroundTask(
 
     init {
         // create flutter engine
-        flutterEngine = FlutterEngine(context)
+        val excluded = ForegroundTaskOptions.getExcludedPlugins(context)
+        flutterEngine = if (excluded.isEmpty()) {
+            FlutterEngine(context)
+        } else {
+            FilteredFlutterEngine(context, excluded).registerPlugins()
+        }
         flutterLoader = FlutterInjector.instance().flutterLoader()
         if (!flutterLoader.initialized()) {
             flutterLoader.startInitialization(context)
@@ -88,13 +96,17 @@ class ForegroundTask(
             val bundlePath = flutterLoader.findAppBundlePath()
             val callbackInfo = FlutterCallbackInformation.lookupCallbackInformation(callbackHandle)
             if (callbackInfo == null) {
+                // Happens when the stored handle no longer matches the app,
+                // e.g. after an update from the Play Store (upstream #366),
+                // or when the function is not marked as an entry point.
                 Log.e(TAG, "The task callback was not found. Is it a top-level or static " +
                     "function with @pragma('vm:entry-point')?")
+                handler.post { onCallbackMissing?.invoke() }
             } else {
                 val dartCallback = DartExecutor.DartCallback(context.assets, bundlePath, callbackInfo)
                 flutterEngine.dartExecutor.executeDartCallback(dartCallback)
+                handler.postDelayed(startWatchdog, START_TIMEOUT_MS)
             }
-            handler.postDelayed(startWatchdog, START_TIMEOUT_MS)
         }
     }
 

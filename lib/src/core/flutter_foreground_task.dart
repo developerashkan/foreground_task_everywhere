@@ -385,6 +385,20 @@ class FlutterForegroundTask {
   /// Wake up the screen of a device that is turned off.
   static void wakeUpScreen() => _platform.wakeUpScreen();
 
+  /// Android: whether this phone has a manufacturer screen where the user
+  /// lets the app start by itself and keep running in the background
+  /// ("Autostart" on Xiaomi, "App launch" on Huawei, "Sleeping apps" on
+  /// Samsung, and so on). Those manufacturers kill background apps, foreground
+  /// services included, unless the user allows the app there.
+  static Future<bool> get isManufacturerBackgroundSettingsAvailable =>
+      _platform.isManufacturerBackgroundSettingsAvailable;
+
+  /// Android: opens the screen of [isManufacturerBackgroundSettingsAvailable].
+  /// Returns false if this phone has none (stock Android, Pixel) or it would
+  /// not open. Explain to the user what to switch on before calling it.
+  static Future<bool> openManufacturerBackgroundSettings() =>
+      _platform.openManufacturerBackgroundSettings();
+
   /// Returns whether the app has been excluded from battery optimization.
   static Future<bool> get isIgnoringBatteryOptimizations =>
       _platform.isIgnoringBatteryOptimizations;

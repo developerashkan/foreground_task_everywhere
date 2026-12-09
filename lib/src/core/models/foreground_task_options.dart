@@ -11,6 +11,7 @@ class ForegroundTaskOptions {
     this.allowWifiLock = false,
     this.allowAutoRestart = true,
     this.stopWithTask,
+    this.androidExcludedPlugins = const [],
   });
 
   /// The action of onRepeatEvent in [TaskHandler].
@@ -43,6 +44,15 @@ class ForegroundTaskOptions {
   /// If set, overrides the service android:stopWithTask behavior.
   final bool? stopWithTask;
 
+  /// Android: class names of plugins **not** to register in the service's
+  /// Flutter engine, such as `cn.jiguang.jpush.JPushPlugin`.
+  ///
+  /// The service runs the task in its own engine, and every plugin of the app
+  /// is registered there too. Plugins that keep process-wide state can break
+  /// when that engine is destroyed (they get onDetachedFromEngine while the UI
+  /// still uses them). List those here; the task then cannot use them.
+  final List<String> androidExcludedPlugins;
+
   /// Returns the data fields of [ForegroundTaskOptions] in JSON format.
   Map<String, dynamic> toJson() {
     return {
@@ -53,6 +63,7 @@ class ForegroundTaskOptions {
       'allowWifiLock': allowWifiLock,
       'allowAutoRestart': allowAutoRestart,
       if (stopWithTask != null) 'stopWithTask': stopWithTask,
+      'androidExcludedPlugins': androidExcludedPlugins,
     };
   }
 
@@ -67,6 +78,7 @@ class ForegroundTaskOptions {
     bool? allowWifiLock,
     bool? allowAutoRestart,
     Object? stopWithTask = _unset,
+    List<String>? androidExcludedPlugins,
   }) => ForegroundTaskOptions(
     eventAction: eventAction ?? this.eventAction,
     autoRunOnBoot: autoRunOnBoot ?? this.autoRunOnBoot,
@@ -78,5 +90,7 @@ class ForegroundTaskOptions {
     stopWithTask: identical(stopWithTask, _unset)
         ? this.stopWithTask
         : stopWithTask as bool?,
+    androidExcludedPlugins:
+        androidExcludedPlugins ?? this.androidExcludedPlugins,
   );
 }

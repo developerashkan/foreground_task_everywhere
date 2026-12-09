@@ -10,6 +10,7 @@ import io.github.developerashkan.foreground_task_everywhere.service.Notification
 import io.github.developerashkan.foreground_task_everywhere.service.ServiceProvider
 import io.github.developerashkan.foreground_task_everywhere.utils.ErrorHandleUtils
 import io.github.developerashkan.foreground_task_everywhere.utils.PluginUtils
+import io.github.developerashkan.foreground_task_everywhere.utils.ManufacturerSettings
 
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
@@ -116,6 +117,12 @@ class MethodCallHandlerImpl(private val context: Context, private val provider: 
                     PluginUtils.wakeUpScreen(context)
                     result.success(null)
                 }
+
+                "isManufacturerBackgroundSettingsAvailable" ->
+                    result.success(ManufacturerSettings.isAvailable(context))
+
+                "openManufacturerBackgroundSettings" ->
+                    result.success(ManufacturerSettings.open(context, activity))
 
                 "isIgnoringBatteryOptimizations" ->
                     result.success(PluginUtils.isIgnoringBatteryOptimizations(context))
