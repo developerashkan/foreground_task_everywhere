@@ -7,12 +7,35 @@ adb root >/dev/null 2>&1; sleep 2
 status=0
 for t in integration_test/plugin_integration_test.dart integration_test/android_fixes_test.dart; do
   adb logcat -c
-  flutter test "$t" -d emulator-5554 &
+  flutter test "$t" -d emulator-5554 --no-dds &
   job=$!
   for i in $(seq 1 360); do kill -0 $job 2>/dev/null || break; sleep 1; done
   if kill -0 $job 2>/dev/null; then
     echo "::error::$t hung"
     pid=$(adb shell pidof $PKG | tr -d '\r')
+    echo "::group::dart isolates"
+    for uri in $(adb logcat -d -v raw --pid="$pid" | grep -o 'http://127.0.0.1:[0-9]*/[^ ]*/' | sort -u); do
+      port=$(echo "$uri" | sed -E 's#http://127.0.0.1:([0-9]+)/.*##')
+      adb forward tcp:$port tcp:$port >/dev/null
+      python3 - "$uri" <<'PY'
+import json, sys, urllib.request
+base = sys.argv[1]
+def get(m, **q):
+    qs = "&".join(f"{k}={v}" for k, v in q.items())
+    return json.load(urllib.request.urlopen(f"{base}{m}?{qs}", timeout=10))["result"]
+for ref in get("getVM")["isolates"]:
+    iso = get("getIsolate", isolateId=ref["id"])
+    pe = iso.get("pauseEvent", {})
+    print("ISOLATE", ref["name"], "pause:", pe.get("kind"), (pe.get("exception") or {}).get("valueAsString", ""))
+    try:
+        for f in get("getStack", isolateId=ref["id"]).get("frames", [])[:25]:
+            c = f.get("code", {}); loc = f.get("location", {})
+            print("   ", c.get("name"), (loc.get("script") or {}).get("uri", ""), loc.get("line", ""))
+    except Exception as e:
+        print("    stack:", e)
+PY
+    done
+    echo "::endgroup::"
     echo "::group::thread stacks of $pid"
     adb shell kill -3 "$pid"; sleep 5
     adb shell 'ls -t /data/anr/ | head -1' | tr -d '\r' | xargs -I{} adb shell cat /data/anr/{} | sed -n '1,400p'
