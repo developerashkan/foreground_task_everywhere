@@ -1,3 +1,10 @@
+## 0.2.0-dev.3
+
+* New `ForegroundTaskOptions.androidExcludedPlugins`: plugins not to register in the service's engine (#353, #308, #326).
+* A service whose task callback cannot be found (for example after an app update), or whose task never starts after 3 tries, stops instead of showing a notification with nothing behind it (#340, #366).
+* New `isManufacturerBackgroundSettingsAvailable` and `openManufacturerBackgroundSettings()` for the "Autostart" / background screens of Xiaomi, Huawei, Honor, Oppo, Realme, OnePlus, Vivo, Samsung, Asus, Nokia and Letv (#343, #315).
+* README: a guide for apps that stay connected (service type, battery killers, wake lock, plugins in the task, opening the app again, why the task runs on the UI thread).
+
 ## 0.2.0-dev.2
 
 * Android 15: when `dataSync` (or `mediaProcessing`) runs out of time, a service that has other types keeps running with them instead of stopping (#350, #345).
