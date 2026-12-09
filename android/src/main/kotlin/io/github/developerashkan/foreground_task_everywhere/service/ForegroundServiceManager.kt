@@ -1,6 +1,11 @@
 package io.github.developerashkan.foreground_task_everywhere.service
 
 import android.content.Context
+import android.os.Build
+import android.content.ComponentName
+import android.content.pm.PackageManager
+import android.util.Log
+import io.github.developerashkan.foreground_task_everywhere.utils.ServiceTypePermissions
 import android.content.Intent
 import androidx.core.content.ContextCompat
 import io.github.developerashkan.foreground_task_everywhere.errors.ServiceAlreadyStartedException
@@ -26,15 +31,28 @@ class ForegroundServiceManager {
 			throw ServiceAlreadyStartedException()
 		}
 
-		val nIntent = Intent(context, ForegroundService::class.java)
 		val argsMap = arguments as? Map<*, *>
-		ForegroundServiceStatus.setData(context, ForegroundServiceAction.API_START)
 		ForegroundServiceTypes.setData(context, argsMap)
+		checkServiceTypes(context)
+		val nIntent = ServiceIntents.create(context, ForegroundServiceAction.API_START, true)
+		ForegroundServiceStatus.setData(context, ForegroundServiceAction.API_START)
 		NotificationOptions.setData(context, argsMap)
 		ForegroundTaskOptions.setData(context, argsMap)
 		ForegroundTaskData.setData(context, argsMap)
 		NotificationContent.setData(context, argsMap)
+		warnIfBootReceiverMissing(context)
 		ContextCompat.startForegroundService(context, nIntent)
+	}
+
+	private fun warnIfBootReceiverMissing(context: Context) {
+		val options = ForegroundTaskOptions.getData(context)
+		if (!options.autoRunOnBoot && !options.autoRunOnMyPackageReplaced) return
+		try {
+			context.packageManager.getReceiverInfo(ComponentName(context, RebootReceiver::class.java), 0)
+		} catch (e: PackageManager.NameNotFoundException) {
+			Log.w("ForegroundServiceManager", "autoRunOnBoot / autoRunOnMyPackageReplaced need " +
+				"RebootReceiver and RECEIVE_BOOT_COMPLETED in your AndroidManifest.xml (see the README).")
+		}
 	}
 
 	/** Restart the foreground service. */
@@ -43,7 +61,7 @@ class ForegroundServiceManager {
 			throw ServiceNotStartedException()
 		}
 
-		val nIntent = Intent(context, ForegroundService::class.java)
+		val nIntent = ServiceIntents.create(context, ForegroundServiceAction.API_RESTART, true)
 		ForegroundServiceStatus.setData(context, ForegroundServiceAction.API_RESTART)
 		ContextCompat.startForegroundService(context, nIntent)
 	}
@@ -54,7 +72,7 @@ class ForegroundServiceManager {
 			throw ServiceNotStartedException()
 		}
 
-		val nIntent = Intent(context, ForegroundService::class.java)
+		val nIntent = ServiceIntents.create(context, ForegroundServiceAction.API_UPDATE, false)
 		val argsMap = arguments as? Map<*, *>
 		ForegroundServiceStatus.setData(context, ForegroundServiceAction.API_UPDATE)
 		ForegroundTaskOptions.updateData(context, argsMap)
@@ -72,7 +90,7 @@ class ForegroundServiceManager {
 			throw ServiceNotStartedException()
 		}
 
-		val nIntent = Intent(context, ForegroundService::class.java)
+		val nIntent = ServiceIntents.create(context, ForegroundServiceAction.API_STOP, false)
 		ForegroundServiceStatus.setData(context, ForegroundServiceAction.API_STOP)
 		ForegroundServiceTypes.clearData(context)
 		NotificationOptions.clearData(context)
@@ -83,6 +101,22 @@ class ForegroundServiceManager {
 		// is already running in the foreground and we only need to deliver the
 		// stop command. This avoids the startForeground() contract requirement.
 		context.startService(nIntent)
+	}
+
+	/**
+	 * Fails the start when none of the requested service types is allowed
+	 * (Android 14+), instead of letting the service crash the app later.
+	 */
+	private fun checkServiceTypes(context: Context) {
+		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return
+		val requested = ServiceTypePermissions.resolve(context, ForegroundServiceTypes.getData(context).value)
+		if (requested == 0) return
+		if (ServiceTypePermissions.granted(context, requested) == 0) {
+			ForegroundServiceTypes.clearData(context)
+			throw SecurityException(
+				"None of the foreground service types can be started: declare their " +
+				"FOREGROUND_SERVICE_* permissions and grant their runtime permissions first.")
+		}
 	}
 
 	/** Send data to TaskHandler. */

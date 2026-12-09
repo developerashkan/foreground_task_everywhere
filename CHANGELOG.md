@@ -1,5 +1,14 @@
 ## 0.2.0-dev.1
 
+Android fixes of open `flutter_foreground_task` bugs (see "Fixed compared to flutter_foreground_task" in the README):
+
+* No more `ForegroundServiceDidNotStartInTimeException` when stop and start come close together (#316, #382).
+* No more `SecurityException` crash when a service type's permission is missing; the allowed types are used (#320, #354).
+* `stopWithTask` no longer stops the service when the app only goes to the background (#404).
+* No boot receiver is added to apps any more; apps that use `autoRunOnBoot` declare it, and only boot-allowed types start at boot (#356, #334).
+* The task engine is destroyed even if `onDestroy` hangs (#373); every platform call answers (#401); a task that never starts is recreated (#340, #327).
+
+
 * Android and iOS are now part of this package: the Dart API and the native code of `flutter_foreground_task` 11.0.3 (MIT, by Dev-hwang) were brought in, so their open bugs can be fixed here. `flutter_foreground_task` is no longer a dependency.
 * The API is unchanged. To move over: change the import, the Android service name and the iOS refresh identifier (see "Moving from flutter_foreground_task" in the README). Data saved with `saveData` is kept.
 * `ForegroundTaskDesktop.wasLaunchedAtLogin()` returns `false` on Android and iOS instead of throwing.

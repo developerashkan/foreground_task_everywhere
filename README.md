@@ -13,6 +13,20 @@ On desktop:
 
 The Dart API and the Android and iOS code started from `flutter_foreground_task` 11.0.3 by Dev-hwang (MIT), and are maintained here so that their open bugs can be fixed. This package is not made by the authors of `flutter_foreground_task`.
 
+## Fixed compared to flutter_foreground_task
+
+Bugs of `flutter_foreground_task` 11.0.3 fixed in this package. Each one has a test that runs on an Android emulator in CI.
+
+| Upstream issue | What happened | What changed |
+|---|---|---|
+| [#316](https://github.com/Dev-hwang/flutter_foreground_task/issues/316), [#382](https://github.com/Dev-hwang/flutter_foreground_task/issues/382) | `ForegroundServiceDidNotStartInTimeException` crash when a stop and a start (or restart) came close together | The start/stop command travels inside the service intent instead of shared preferences, and a start always reaches `startForeground()` before a stop |
+| [#320](https://github.com/Dev-hwang/flutter_foreground_task/issues/320), [#354](https://github.com/Dev-hwang/flutter_foreground_task/issues/354) | `SecurityException` crash on Android 14+ when the permission of one service type was missing or revoked | The service starts with the types that are allowed. If none is, `startService` returns a failure instead of crashing |
+| [#404](https://github.com/Dev-hwang/flutter_foreground_task/issues/404), [#359](https://github.com/Dev-hwang/flutter_foreground_task/issues/359), [#369](https://github.com/Dev-hwang/flutter_foreground_task/issues/369) | `stopWithTask: true` stopped the service as soon as the app went to the background or the screen turned off | It now stops only when the app's UI is really closed (finished or swiped away) |
+| [#356](https://github.com/Dev-hwang/flutter_foreground_task/issues/356), [#334](https://github.com/Dev-hwang/flutter_foreground_task/issues/334), [#335](https://github.com/Dev-hwang/flutter_foreground_task/issues/335) | Google Play rejected apps targeting Android 15 for a `BOOT_COMPLETED` receiver with restricted service types, even with `autoRunOnBoot` off; app stores reported "self-starting" | The package no longer adds a boot receiver. Apps that use `autoRunOnBoot` declare it, and at boot only the types Android 15 allows are started |
+| [#373](https://github.com/Dev-hwang/flutter_foreground_task/issues/373) | "Too many receivers" crash after many restarts | The task's engine is destroyed even if `onDestroy` never finishes (after 5 s) |
+| [#401](https://github.com/Dev-hwang/flutter_foreground_task/issues/401) | `sendData`, `launchApp`, `minimizeApp`, `wakeUpScreen` and `setOnLockScreenVisibility` never answered, so every call left a pending `Future` | Every call answers |
+| [#340](https://github.com/Dev-hwang/flutter_foreground_task/issues/340), [#327](https://github.com/Dev-hwang/flutter_foreground_task/issues/327) | A task whose Dart side never started left a running notification with nothing behind it; a late `start` threw `MissingPluginException` | A watchdog recreates the task (up to 3 times) if it does not start within 20 s, and a late `start` is answered |
+
 ## Install
 
 ```yaml
@@ -41,6 +55,24 @@ In `android/app/src/main/AndroidManifest.xml`, declare the service and the permi
             android:exported="false" />
     </application>
 </manifest>
+```
+
+To use `autoRunOnBoot` or `autoRunOnMyPackageReplaced`, also add the boot receiver (this package does not add it for you, see [#356](https://github.com/Dev-hwang/flutter_foreground_task/issues/356)):
+
+```xml
+<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+<application ...>
+    <receiver
+        android:name="io.github.developerashkan.foreground_task_everywhere.service.RebootReceiver"
+        android:exported="true">
+        <intent-filter>
+            <action android:name="android.intent.action.BOOT_COMPLETED" />
+            <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+        </intent-filter>
+    </receiver>
+</application>
 ```
 
 ### iOS
@@ -74,7 +106,7 @@ UNUserNotificationCenter.current().delegate = self
 
 1. Replace the dependency `flutter_foreground_task` with `foreground_task_everywhere`.
 2. Replace `import 'package:flutter_foreground_task/flutter_foreground_task.dart'` with `import 'package:foreground_task_everywhere/foreground_task_everywhere.dart'`. Classes, methods and callbacks are the same.
-3. Android: the service name becomes `io.github.developerashkan.foreground_task_everywhere.service.ForegroundService`.
+3. Android: the service name becomes `io.github.developerashkan.foreground_task_everywhere.service.ForegroundService`. If you use `autoRunOnBoot`, add the boot receiver above.
 4. iOS: the refresh identifier becomes `io.github.developerashkan.foreground_task_everywhere.refresh`, and the Swift module is `foreground_task_everywhere`.
 
 Data saved with `saveData` is kept.

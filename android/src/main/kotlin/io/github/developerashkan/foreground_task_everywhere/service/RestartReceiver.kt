@@ -82,7 +82,7 @@ class RestartReceiver : BroadcastReceiver() {
 
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
 			try {
-				val nIntent = Intent(context, ForegroundService::class.java)
+				val nIntent = ServiceIntents.create(context, ForegroundServiceAction.RESTART, true)
 				ForegroundServiceStatus.setData(context, ForegroundServiceAction.RESTART)
 				ContextCompat.startForegroundService(context, nIntent)
 			} catch (e: ForegroundServiceStartNotAllowedException) {
@@ -92,7 +92,7 @@ class RestartReceiver : BroadcastReceiver() {
 			}
 		} else {
 			try {
-				val nIntent = Intent(context, ForegroundService::class.java)
+				val nIntent = ServiceIntents.create(context, ForegroundServiceAction.RESTART, true)
 				ForegroundServiceStatus.setData(context, ForegroundServiceAction.RESTART)
 				ContextCompat.startForegroundService(context, nIntent)
 			} catch (e: Exception) {

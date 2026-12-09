@@ -6,6 +6,11 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <!-- foregroundServiceType: connectedDevice (Bluetooth / USB devices) -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <!-- foregroundServiceType: camera. CAMERA is declared but never asked
+         for: the tests check that the service still starts (with dataSync
+         only) instead of crashing. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
+    <uses-permission android:name="android.permission.CAMERA" />
     <!-- Android 13+: show the notification -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <application
@@ -37,7 +42,7 @@
         <!-- The service of foreground_task_everywhere. Do not change its name. -->
         <service
             android:name="io.github.developerashkan.foreground_task_everywhere.service.ForegroundService"
-            android:foregroundServiceType="dataSync"
+            android:foregroundServiceType="dataSync|camera"
             android:exported="false" />
 
         <!-- Don't delete the meta-data below.

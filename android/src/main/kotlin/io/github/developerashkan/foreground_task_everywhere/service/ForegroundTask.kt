@@ -1,6 +1,8 @@
 package io.github.developerashkan.foreground_task_everywhere.service
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import io.github.developerashkan.foreground_task_everywhere.FlutterForegroundTaskLifecycleListener
 import io.github.developerashkan.foreground_task_everywhere.FlutterForegroundTaskStarter
@@ -29,6 +31,8 @@ class ForegroundTask(
     private val taskData: ForegroundTaskData,
     private var taskEventAction: ForegroundTaskEventAction,
     private val taskLifecycleListener: FlutterForegroundTaskLifecycleListener,
+    /** Called when the Dart task does not start in time (see [START_TIMEOUT_MS]). */
+    private val onStartTimeout: (() -> Unit)? = null,
 ) : MethodChannel.MethodCallHandler {
     companion object {
         private val TAG = ForegroundTask::class.java.simpleName
@@ -36,6 +40,12 @@ class ForegroundTask(
         private const val ACTION_TASK_START = "onStart"
         private const val ACTION_TASK_REPEAT_EVENT = "onRepeatEvent"
         private const val ACTION_TASK_DESTROY = "onDestroy"
+
+        /** How long the Dart side may take to call "start" after the engine runs. */
+        const val START_TIMEOUT_MS = 20_000L
+
+        /** How long onDestroy may take before the engine is destroyed anyway. */
+        const val DESTROY_TIMEOUT_MS = 5_000L
     }
 
     private val flutterEngine: FlutterEngine
@@ -43,6 +53,19 @@ class ForegroundTask(
     private val backgroundChannel: MethodChannel
     private var repeatTask: Job? = null
     private var isDestroyed: Boolean = false
+    private var isEngineDestroyed: Boolean = false
+    private var isStarted: Boolean = false
+    private val handler = Handler(Looper.getMainLooper())
+
+    // A task whose Dart side never starts (bad callback handle, an exception
+    // before setTaskHandler, a stuck engine) used to leave a "zombie"
+    // service: notification shown, nothing running (upstream issue #340).
+    private val startWatchdog = Runnable {
+        if (!isStarted && !isDestroyed) {
+            Log.e(TAG, "The task did not start within ${START_TIMEOUT_MS / 1000} s.")
+            onStartTimeout?.invoke()
+        }
+    }
 
     init {
         // create flutter engine
@@ -64,19 +87,30 @@ class ForegroundTask(
         if (callbackHandle != null) {
             val bundlePath = flutterLoader.findAppBundlePath()
             val callbackInfo = FlutterCallbackInformation.lookupCallbackInformation(callbackHandle)
-            val dartCallback = DartExecutor.DartCallback(context.assets, bundlePath, callbackInfo)
-            flutterEngine.dartExecutor.executeDartCallback(dartCallback)
+            if (callbackInfo == null) {
+                Log.e(TAG, "The task callback was not found. Is it a top-level or static " +
+                    "function with @pragma('vm:entry-point')?")
+            } else {
+                val dartCallback = DartExecutor.DartCallback(context.assets, bundlePath, callbackInfo)
+                flutterEngine.dartExecutor.executeDartCallback(dartCallback)
+            }
+            handler.postDelayed(startWatchdog, START_TIMEOUT_MS)
         }
     }
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
-            "start" -> start()
+            "start" -> {
+                start()
+                result.success(null)
+            }
             else -> result.notImplemented()
         }
     }
 
     private fun start() {
+        isStarted = true
+        handler.removeCallbacks(startWatchdog)
         runIfNotDestroyed {
             runIfCallbackHandleExists {
                 val serviceAction = serviceStatus.action
@@ -155,21 +189,41 @@ class ForegroundTask(
     fun destroy(isTimeout: Boolean) {
         runIfNotDestroyed {
             stopRepeatTask()
+            handler.removeCallbacks(startWatchdog)
 
-            backgroundChannel.setMethodCallHandler(null)
+            // A Dart side that is still starting may call "start" now; answer it
+            // instead of throwing MissingPluginException (upstream issue #327).
+            backgroundChannel.setMethodCallHandler { _, result -> result.success(null) }
             if (taskData.callbackHandle == null) {
                 taskLifecycleListener.onEngineWillDestroy()
-                flutterEngine.destroy()
+                destroyEngine()
             } else {
                 backgroundChannel.invokeMethod(ACTION_TASK_DESTROY, isTimeout) {
-                    flutterEngine.destroy()
+                    destroyEngine()
                 }
+                // If onDestroy never answers (it threw, hangs or the isolate is
+                // gone) the engine and every plugin registered in it used to
+                // leak, until Android refused more receivers (upstream #373).
+                handler.postDelayed({
+                    if (!isEngineDestroyed) {
+                        Log.w(TAG, "onDestroy did not finish within ${DESTROY_TIMEOUT_MS / 1000} s; " +
+                            "destroying the engine.")
+                        destroyEngine()
+                    }
+                }, DESTROY_TIMEOUT_MS)
                 taskLifecycleListener.onTaskDestroy()
                 taskLifecycleListener.onEngineWillDestroy()
             }
 
             isDestroyed = true
         }
+    }
+
+    private fun destroyEngine() {
+        if (isEngineDestroyed) return
+        isEngineDestroyed = true
+        backgroundChannel.setMethodCallHandler(null)
+        flutterEngine.destroy()
     }
 
     private fun runIfCallbackHandleExists(call: () -> Unit) {

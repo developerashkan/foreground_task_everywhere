@@ -45,6 +45,16 @@ data class ForegroundServiceTypes(val value: Int) {
             }
         }
 
+        /** Stores [value] (a set of ServiceInfo.FOREGROUND_SERVICE_TYPE_* flags). */
+        fun setValue(context: Context, value: Int) {
+            val prefs = context.getSharedPreferences(
+                PreferencesKey.FOREGROUND_SERVICE_TYPES_PREFS, Context.MODE_PRIVATE)
+            with(prefs.edit()) {
+                putInt(PreferencesKey.FOREGROUND_SERVICE_TYPES, value)
+                commit()
+            }
+        }
+
         fun clearData(context: Context) {
             val prefs = context.getSharedPreferences(
                 PreferencesKey.FOREGROUND_SERVICE_TYPES_PREFS, Context.MODE_PRIVATE)

@@ -10,6 +10,8 @@ import androidx.core.content.ContextCompat
 import io.github.developerashkan.foreground_task_everywhere.models.ForegroundServiceAction
 import io.github.developerashkan.foreground_task_everywhere.models.ForegroundServiceStatus
 import io.github.developerashkan.foreground_task_everywhere.models.ForegroundTaskOptions
+import io.github.developerashkan.foreground_task_everywhere.models.ForegroundServiceTypes
+import io.github.developerashkan.foreground_task_everywhere.utils.ServiceTypePermissions
 import io.github.developerashkan.foreground_task_everywhere.utils.ForegroundServiceUtils
 
 /**
@@ -52,22 +54,25 @@ class RebootReceiver : BroadcastReceiver() {
     }
 
     private fun startForegroundService(context: Context) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            try {
-                val nIntent = Intent(context, ForegroundService::class.java)
-                ForegroundServiceStatus.setData(context, ForegroundServiceAction.REBOOT)
-                ContextCompat.startForegroundService(context, nIntent)
-            } catch (e: ForegroundServiceStartNotAllowedException) {
-                Log.e(TAG, "Foreground service start not allowed exception: ${e.message}")
-            } catch (e: Exception) {
-                Log.e(TAG, e.message, e)
+        // Android 15 does not let BOOT_COMPLETED start some service types, and
+        // Android 14 needs their permissions: start only with the allowed ones.
+        val requested = ServiceTypePermissions.resolve(context, ForegroundServiceTypes.getData(context).value)
+        if (requested != 0 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val allowed = ServiceTypePermissions.bootAllowed(ServiceTypePermissions.granted(context, requested))
+            if (allowed == 0) {
+                Log.w(TAG, "None of the service types may be started at boot; not starting.")
+                return
             }
-        } else {
-            try {
-                val nIntent = Intent(context, ForegroundService::class.java)
-                ForegroundServiceStatus.setData(context, ForegroundServiceAction.REBOOT)
-                ContextCompat.startForegroundService(context, nIntent)
-            } catch (e: Exception) {
+            ForegroundServiceTypes.setValue(context, allowed)
+        }
+        try {
+            val nIntent = ServiceIntents.create(context, ForegroundServiceAction.REBOOT, true)
+            ForegroundServiceStatus.setData(context, ForegroundServiceAction.REBOOT)
+            ContextCompat.startForegroundService(context, nIntent)
+        } catch (e: Exception) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && e is ForegroundServiceStartNotAllowedException) {
+                Log.e(TAG, "Foreground service start not allowed exception: ${e.message}")
+            } else {
                 Log.e(TAG, e.message, e)
             }
         }

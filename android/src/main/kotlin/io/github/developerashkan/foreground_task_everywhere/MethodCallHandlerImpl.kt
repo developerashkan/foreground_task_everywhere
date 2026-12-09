@@ -75,7 +75,12 @@ class MethodCallHandlerImpl(private val context: Context, private val provider: 
                     result.success(true)
                 }
 
-                "sendData" -> provider.getForegroundServiceManager().sendData(args)
+                // Every branch answers: a call left without an answer keeps
+                // its Future (and what it holds) forever (upstream #401).
+                "sendData" -> {
+                    provider.getForegroundServiceManager().sendData(args)
+                    result.success(null)
+                }
 
                 "isRunningService" ->
                     result.success(provider.getForegroundServiceManager().isRunningService())
@@ -86,12 +91,14 @@ class MethodCallHandlerImpl(private val context: Context, private val provider: 
                     checkActivityNull().let {
                         PluginUtils.minimizeApp(it)
                     }
+                    result.success(null)
                 }
 
                 "launchApp" -> {
                     if (args is String?) {
                         PluginUtils.launchApp(context, args)
                     }
+                    result.success(null)
                 }
 
                 "isAppOnForeground" -> result.success(PluginUtils.isAppOnForeground(context))
@@ -102,9 +109,13 @@ class MethodCallHandlerImpl(private val context: Context, private val provider: 
                             PluginUtils.setOnLockScreenVisibility(it, args)
                         }
                     }
+                    result.success(null)
                 }
 
-                "wakeUpScreen" -> PluginUtils.wakeUpScreen(context)
+                "wakeUpScreen" -> {
+                    PluginUtils.wakeUpScreen(context)
+                    result.success(null)
+                }
 
                 "isIgnoringBatteryOptimizations" ->
                     result.success(PluginUtils.isIgnoringBatteryOptimizations(context))

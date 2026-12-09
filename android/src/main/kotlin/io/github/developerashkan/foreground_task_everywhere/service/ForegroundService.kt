@@ -89,6 +89,9 @@ class ForegroundService : Service() {
     private var prevNotificationOptions: NotificationOptions? = null
     private var prevNotificationContent: NotificationContent? = null
 
+    // Whether startForeground() has been called for the current start.
+    private var isForeground: Boolean = false
+
     private var wakeLock: PowerManager.WakeLock? = null
     private var wifiLock: WifiManager.WifiLock? = null
 
@@ -130,15 +133,29 @@ class ForegroundService : Service() {
         if (prefs.contains(PrefsKey.STOP_WITH_TASK) && prefs.getBoolean(PrefsKey.STOP_WITH_TASK, false)) {
             (application as? Application)?.let {
                 TrackVisibilityUtils.install(it) {
+                    // The UI was closed: stop like stopService() would, so the
+                    // service is neither auto-restarted nor started at boot.
+                    ForegroundServiceStatus.setData(this, ForegroundServiceAction.API_STOP)
                     stopForegroundService()
                 }
             }
         }
 
-        var action = foregroundServiceStatus.action
+        // The command travels with the intent; the stored one is only used
+        // for intents that carry none (system restarts of a sticky service).
+        var action = intent?.getStringExtra(ServiceIntents.EXTRA_ACTION) ?: foregroundServiceStatus.action
+        val foregroundRequired =
+            intent?.getBooleanExtra(ServiceIntents.EXTRA_FOREGROUND_REQUIRED, false) == true
         val isSetStopWithTaskFlag = ForegroundServiceUtils.isSetStopWithTaskFlag(this)
+        // The task reads the command to tell TaskStarter.developer from .system.
+        foregroundServiceStatus = ForegroundServiceStatus(action)
 
         if (action == ForegroundServiceAction.API_STOP) {
+            // A start sent with startForegroundService() must reach
+            // startForeground() even if a stop overtook it.
+            if (foregroundRequired) {
+                try { startForegroundService() } catch (e: Exception) { Log.e(TAG, e.message, e) }
+            }
             stopForegroundService()
             return START_NOT_STICKY
         }
@@ -195,6 +212,7 @@ class ForegroundService : Service() {
 
     override fun onDestroy() {
         super.onDestroy()
+        TrackVisibilityUtils.uninstall()
         val isTimeout = this.isTimeout
         destroyForegroundTask(isTimeout)
         stopForegroundService()
@@ -279,11 +297,8 @@ class ForegroundService : Service() {
 
         val serviceId = notificationOptions.serviceId
         val notification = createNotification()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(serviceId, notification, foregroundServiceTypes.value)
-        } else {
-            startForeground(serviceId, notification)
-        }
+        startForegroundWithAllowedTypes(serviceId, notification)
+        isForeground = true
 
         releaseLockMode()
         acquireLockMode()
@@ -291,8 +306,49 @@ class ForegroundService : Service() {
         _isRunningServiceState.update { true }
     }
 
+    /**
+     * Starts in the foreground with the requested types whose permissions are
+     * in place. If Android still refuses the combination, the types are tried
+     * one by one, so one bad type does not take the whole service down.
+     */
+    @SuppressLint("WrongConstant")
+    private fun startForegroundWithAllowedTypes(serviceId: Int, notification: Notification) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            startForeground(serviceId, notification)
+            return
+        }
+        val requested = ServiceTypePermissions.resolve(this, foregroundServiceTypes.value)
+        if (requested == 0) {
+            startForeground(serviceId, notification, foregroundServiceTypes.value)
+            return
+        }
+        val allowed = ServiceTypePermissions.granted(this, requested)
+        if (allowed != requested) {
+            Log.w(TAG, "Starting without the service types whose permissions are missing " +
+                "(requested $requested, allowed $allowed).")
+        }
+        try {
+            startForeground(serviceId, notification, if (allowed != 0) allowed else requested)
+            return
+        } catch (e: Exception) {
+            Log.w(TAG, "startForeground with types $allowed failed: ${e.message}")
+        }
+        var started = 0
+        var lastError: Exception? = null
+        for (bit in ServiceTypePermissions.bits(requested)) {
+            try {
+                startForeground(serviceId, notification, started or bit)
+                started = started or bit
+            } catch (e: Exception) {
+                lastError = e
+            }
+        }
+        if (started == 0) throw lastError ?: IllegalStateException("No service type could be started.")
+    }
+
     private fun stopForegroundService() {
         RestartReceiver.cancelRestartAlarm(this)
+        isForeground = false
 
         releaseLockMode()
         stopForeground(true)
@@ -462,15 +518,28 @@ class ForegroundService : Service() {
         }
     }
 
-    private fun createForegroundTask() {
+    private var startTimeouts = 0
+
+    private fun createForegroundTask(resetStartTimeouts: Boolean = true) {
         destroyForegroundTask()
+        if (resetStartTimeouts) startTimeouts = 0
 
         task = ForegroundTask(
             context = this,
             serviceStatus = foregroundServiceStatus,
             taskData = foregroundTaskData,
             taskEventAction = foregroundTaskOptions.eventAction,
-            taskLifecycleListener = taskLifecycleListeners
+            taskLifecycleListener = taskLifecycleListeners,
+            onStartTimeout = {
+                // Try a fresh engine a few times before giving up.
+                startTimeouts++
+                if (startTimeouts <= 3) {
+                    Log.w(TAG, "Recreating the task (attempt $startTimeouts of 3).")
+                    createForegroundTask(resetStartTimeouts = false)
+                } else {
+                    Log.e(TAG, "The task did not start after 3 attempts.")
+                }
+            }
         )
     }
 

@@ -1,4 +1,6 @@
 // ignore_for_file: avoid_print
+// material_ui replaces this import in newer Flutter; keep it for 3.44+.
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:foreground_task_everywhere/src/core/flutter_foreground_task.dart';
 import 'package:foreground_task_everywhere/src/core/models/service_options.dart';

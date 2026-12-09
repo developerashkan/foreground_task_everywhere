@@ -110,6 +110,13 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - working-directory: example
         run: flutter build apk --debug
+      - name: No BOOT_COMPLETED receiver unless the app declares one
+        working-directory: example
+        run: |
+          AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)aapt2
+          if "$AAPT2" dump xmltree build/app/outputs/flutter-apk/app-debug.apk --file AndroidManifest.xml | grep -q "BOOT_COMPLETED\|RebootReceiver"; then
+            echo "The merged manifest has a boot receiver"; exit 1
+          fi
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ matrix.api-level }}
@@ -117,7 +124,7 @@ jobs:
           target: google_apis
           disable-animations: true
           working-directory: example
-          script: flutter test integration_test/plugin_integration_test.dart -d emulator-5554
+          script: flutter test integration_test -d emulator-5554
 
   ios:
     runs-on: macos-15-intel
