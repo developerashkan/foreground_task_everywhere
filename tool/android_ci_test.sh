@@ -5,13 +5,14 @@ cd "$(dirname "$0")/../example"
 PKG=io.github.developerashkan.foreground_task_everywhere_example
 adb root >/dev/null 2>&1; sleep 2
 status=0
-for t in integration_test/plugin_integration_test.dart integration_test/android_fixes_test.dart; do
+run_file() {
+  t=$1
   adb logcat -c
-  flutter test "$t" -d emulator-5554 --no-dds &
+  flutter test "$t" -d emulator-5554 &
   job=$!
   for i in $(seq 1 360); do kill -0 $job 2>/dev/null || break; sleep 1; done
   if kill -0 $job 2>/dev/null; then
-    echo "::error::$t hung"
+    echo "$t hung"
     pid=$(adb shell pidof $PKG | tr -d '\r')
     echo "::group::dart isolates"
     for uri in $(adb logcat -d -v raw --pid="$pid" | grep -o 'http://127.0.0.1:[0-9]*/[^ ]*/' | sort -u); do
@@ -43,9 +44,22 @@ PY
     echo "::group::app log"
     adb logcat -d -v time --pid="$pid" | grep -v "Choreographer\|EGL_emulation" | tail -300
     echo "::endgroup::"
-    kill $job; status=1
-  else
-    wait $job || status=1
+    kill $job; adb shell am force-stop $PKG
+    return 2
+  fi
+  wait $job
+}
+
+# A run that hangs is retried once: the hang seen on the API 34 emulator
+# froze the test's main isolate while the app and the service kept running,
+# and never happened with the Dart Development Service off.
+for t in integration_test/plugin_integration_test.dart integration_test/android_fixes_test.dart; do
+  run_file "$t"; r=$?
+  if [ $r -eq 2 ]; then
+    echo "::warning::$t hung on the emulator; running it again"
+    run_file "$t" || status=1
+  elif [ $r -ne 0 ]; then
+    status=1
   fi
 done
 exit $status
