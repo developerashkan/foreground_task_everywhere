@@ -1,21 +1,31 @@
 # foreground_task_everywhere
 
-Foreground tasks on **Android, iOS, Windows, macOS and Linux** with one dependency and the API of [`flutter_foreground_task`](https://pub.dev/packages/flutter_foreground_task).
+[![ci](https://github.com/developerashkan/foreground_task_everywhere/actions/workflows/ci.yml/badge.svg)](https://github.com/developerashkan/foreground_task_everywhere/actions/workflows/ci.yml)
 
-A `TaskHandler` keeps running while your app is in the background: in an Android foreground service, as far as iOS allows, and on desktop in its own Dart isolate while the window is closed.
+**One foreground task API for Android, iOS, Windows, macOS and Linux.** Write your `TaskHandler` once and it keeps running in the background on all five platforms, with the API of [`flutter_foreground_task`](https://pub.dev/packages/flutter_foreground_task), so moving over takes a few minutes.
 
-On desktop:
+| Android | iOS | Windows | macOS | Linux |
+|:---:|:---:|:---:|:---:|:---:|
+| ✅ foreground service | ✅ as far as iOS allows | ✅ tray app | ✅ menu bar app | ✅ panel indicator |
 
-- **closing the window hides it**, and the task keeps running;
-- a **tray icon (Windows) / menu bar item (macOS) / panel indicator (Linux)** takes the role of the notification: the title and text become its tooltip, and the notification buttons go into its menu, along with "Open" and "Quit";
-- the app is kept out of **Efficiency mode (Windows 11) / App Nap (macOS)**, and with `allowWakeLock` it also keeps the computer from idle sleep (all three);
-- `autoRunOnBoot` registers **launch at login**.
+Every platform is tested in CI on every commit: Android 10, 14 and 15 emulators, the iOS simulator, and Windows, macOS (Apple silicon and Intel) and Linux.
 
-The Dart API and the Android and iOS code started from `flutter_foreground_task` 11.0.3 by Dev-hwang (MIT), and are maintained here so that their open bugs can be fixed. This package is not made by the authors of `flutter_foreground_task`.
+## Why this package
+
+- **Cross-platform for real.** On desktop, closing the window hides it and the task keeps running; a tray icon (Windows), menu bar item (macOS) or panel indicator (Linux) takes the role of the notification, with its buttons in a menu; the app is kept out of Efficiency mode / App Nap; `autoRunOnBoot` becomes launch at login.
+- **Open bugs of `flutter_foreground_task` fixed.** 10 problems behind 22 open issues, from the start/stop crash to the Android 15 time limit and Google Play rejections, each with a test on Android emulators. See the table below.
+- **Made for apps that must stay connected**, such as a watch, Bluetooth or sensor companion: the service survives the Android 15 `dataSync` limit, manufacturer battery killers can be handled, and there is a guide (see "Staying connected").
+- **Same API, one dependency.** Change the import and two lines of native setup; data saved with `saveData` is kept.
+
+## Problems? Tell me
+
+This package is actively maintained, and the remaining open issues of `flutter_foreground_task` are being fixed one by one (iOS background refresh and notification issues are next). If something does not work for you, on any platform, please [open an issue](https://github.com/developerashkan/foreground_task_everywhere/issues) with your platform, OS version and a short example, and I will fix it.
+
+The Dart API and the Android and iOS code started from `flutter_foreground_task` 11.0.3 by Dev-hwang (MIT). This package is not made by the authors of `flutter_foreground_task`.
 
 ## Fixed compared to flutter_foreground_task
 
-Bugs of `flutter_foreground_task` 11.0.3 fixed in this package. Each one has a test that runs on Android emulators (Android 10, 14 and 15) in CI.
+Bugs of `flutter_foreground_task` 11.0.3 that are fixed in this package. Found another one? [Open an issue](https://github.com/developerashkan/foreground_task_everywhere/issues). Each one has a test that runs on Android emulators (Android 10, 14 and 15) in CI.
 
 | Upstream issue | What happened | What changed |
 |---|---|---|
@@ -249,10 +259,12 @@ The task lives as long as your app's process. It is **not** a Windows service or
 
 ## Status
 
+- **Android:** every fix above has an integration test that runs in CI on Android 10 (API 29), 14 (API 34) and 15 (API 35) emulators; Android 15 runs with a shortened `dataSync` time limit to test the timeout.
+- **iOS:** the integration test passes in CI on the iOS simulator. Background refresh on iOS is still the upstream behavior; it is the next thing to be improved.
 - **Windows:** tested on Windows Server 2022 with the integration test and the example app (debug and release), and in CI on `windows-latest`.
 - **macOS:** the integration test passes in CI on `macos-latest` (Apple silicon) and `macos-15-intel`.
 - **Linux:** the integration test passes in CI on `ubuntu-latest` under Xvfb.
-- The CI integration test starts a task, checks repeat events, data both ways, hide/show of the window and stop. Clicking the real tray icon and menu was tested by hand on Windows only.
+- Clicking the real tray icon and menu was tested by hand on Windows only. The manufacturer settings screens (Xiaomi, Samsung...) were not tested on those phones.
 - **Web is not supported, on purpose.** A browser tab cannot keep work running after it is closed, hidden tabs are throttled to about one timer per minute, and there is no persistent indicator. A "foreground task" on the web would promise something the browser does not allow.
 
 ## Credits

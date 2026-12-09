@@ -1,26 +1,21 @@
-## 0.2.0-dev.3
+## 0.2.0
+
+Android and iOS are now part of this package, and 10 problems behind 22 open issues of `flutter_foreground_task` 11.0.3 are fixed on Android. See "Fixed compared to flutter_foreground_task" in the README.
 
 * New `ForegroundTaskOptions.androidExcludedPlugins`: plugins not to register in the service's engine (#353, #308, #326).
 * A service whose task callback cannot be found (for example after an app update), or whose task never starts after 3 tries, stops instead of showing a notification with nothing behind it (#340, #366).
 * New `isManufacturerBackgroundSettingsAvailable` and `openManufacturerBackgroundSettings()` for the "Autostart" / background screens of Xiaomi, Huawei, Honor, Oppo, Realme, OnePlus, Vivo, Samsung, Asus, Nokia and Letv (#343, #315).
 * README: a guide for apps that stay connected (service type, battery killers, wake lock, plugins in the task, opening the app again, why the task runs on the UI thread).
 
-## 0.2.0-dev.2
-
 * Android 15: when `dataSync` (or `mediaProcessing`) runs out of time, a service that has other types keeps running with them instead of stopping (#350, #345).
 * New `TaskHandler.onServiceTimeout(ForegroundServiceTypes type)`.
 * New `updateService(serviceTypes: ...)`: change the types of the running service without a restart (idea of upstream PR #386).
-
-## 0.2.0-dev.1
-
-Android fixes of open `flutter_foreground_task` bugs (see "Fixed compared to flutter_foreground_task" in the README):
 
 * No more `ForegroundServiceDidNotStartInTimeException` when stop and start come close together (#316, #382).
 * No more `SecurityException` crash when a service type's permission is missing; the allowed types are used (#320, #354).
 * `stopWithTask` no longer stops the service when the app only goes to the background (#404).
 * No boot receiver is added to apps any more; apps that use `autoRunOnBoot` declare it, and only boot-allowed types start at boot (#356, #334).
 * The task engine is destroyed even if `onDestroy` hangs (#373); every platform call answers (#401); a task that never starts is recreated (#340, #327).
-
 
 * Android and iOS are now part of this package: the Dart API and the native code of `flutter_foreground_task` 11.0.3 (MIT, by Dev-hwang) were brought in, so their open bugs can be fixed here. `flutter_foreground_task` is no longer a dependency.
 * The API is unchanged. To move over: change the import, the Android service name and the iOS refresh identifier (see "Moving from flutter_foreground_task" in the README). Data saved with `saveData` is kept.
