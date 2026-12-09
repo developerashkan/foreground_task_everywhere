@@ -15,7 +15,7 @@ The Dart API and the Android and iOS code started from `flutter_foreground_task`
 
 ## Fixed compared to flutter_foreground_task
 
-Bugs of `flutter_foreground_task` 11.0.3 fixed in this package. Each one has a test that runs on an Android emulator in CI.
+Bugs of `flutter_foreground_task` 11.0.3 fixed in this package. Each one has a test that runs on Android emulators (Android 10, 14 and 15) in CI.
 
 | Upstream issue | What happened | What changed |
 |---|---|---|
@@ -26,6 +26,7 @@ Bugs of `flutter_foreground_task` 11.0.3 fixed in this package. Each one has a t
 | [#373](https://github.com/Dev-hwang/flutter_foreground_task/issues/373) | "Too many receivers" crash after many restarts | The task's engine is destroyed even if `onDestroy` never finishes (after 5 s) |
 | [#401](https://github.com/Dev-hwang/flutter_foreground_task/issues/401) | `sendData`, `launchApp`, `minimizeApp`, `wakeUpScreen` and `setOnLockScreenVisibility` never answered, so every call left a pending `Future` | Every call answers |
 | [#340](https://github.com/Dev-hwang/flutter_foreground_task/issues/340), [#327](https://github.com/Dev-hwang/flutter_foreground_task/issues/327) | A task whose Dart side never started left a running notification with nothing behind it; a late `start` threw `MissingPluginException` | A watchdog recreates the task (up to 3 times) if it does not start within 20 s, and a late `start` is answered |
+| [#350](https://github.com/Dev-hwang/flutter_foreground_task/issues/350), [#345](https://github.com/Dev-hwang/flutter_foreground_task/issues/345), [PR #386](https://github.com/Dev-hwang/flutter_foreground_task/pull/386) | On Android 15 a `dataSync` service is stopped after 6 hours in 24, even when it also has a type without a limit such as `connectedDevice`, and the types could only be changed by restarting the service | The service goes on with its other types and the new `TaskHandler.onServiceTimeout(type)` is called. `updateService(serviceTypes: ...)` changes the types of the running service |
 
 ## Install
 
@@ -74,6 +75,10 @@ To use `autoRunOnBoot` or `autoRunOnMyPackageReplaced`, also add the boot receiv
     </receiver>
 </application>
 ```
+
+#### Which service type?
+
+Android 15 lets `dataSync` and `mediaProcessing` run only 6 hours in 24 (the count restarts when the app comes to the front). Other types have no such limit. For an app that stays connected to a watch or another Bluetooth device, use `connectedDevice` (declare `FOREGROUND_SERVICE_CONNECTED_DEVICE` and have a Bluetooth permission such as `BLUETOOTH_CONNECT` granted). If you start with `dataSync` too, the service keeps running with `connectedDevice` when the `dataSync` time is up, and `onServiceTimeout` tells your task.
 
 ### iOS
 

@@ -1,6 +1,6 @@
 name: foreground_task_everywhere
 description: Foreground tasks on Android, iOS, Windows, macOS and Linux with the flutter_foreground_task API. Keeps a TaskHandler running in the background, with fixes for long-running and always-connected apps.
-version: 0.2.0-dev.1
+version: 0.2.0-dev.2
 homepage: https://github.com/developerashkan/foreground_task_everywhere
 repository: https://github.com/developerashkan/foreground_task_everywhere
 issue_tracker: https://github.com/developerashkan/foreground_task_everywhere/issues

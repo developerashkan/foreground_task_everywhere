@@ -1,3 +1,9 @@
+## 0.2.0-dev.2
+
+* Android 15: when `dataSync` (or `mediaProcessing`) runs out of time, a service that has other types keeps running with them instead of stopping (#350, #345).
+* New `TaskHandler.onServiceTimeout(ForegroundServiceTypes type)`.
+* New `updateService(serviceTypes: ...)`: change the types of the running service without a restart (idea of upstream PR #386).
+
 ## 0.2.0-dev.1
 
 Android fixes of open `flutter_foreground_task` bugs (see "Fixed compared to flutter_foreground_task" in the README):

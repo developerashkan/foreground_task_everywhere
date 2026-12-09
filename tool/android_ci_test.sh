@@ -63,7 +63,11 @@ PY
 # and never happened with the Dart Development Service off.
 for t in $FILES; do
   run_file "$t"; r=$?
-  if [ $r -eq 2 ]; then
+  if [ $r -eq 79 ]; then
+    # flutter test sometimes loses a passed result ("No tests were found").
+    echo "::warning::$t: the result was lost; running it again"
+    run_file "$t" || status=1
+  elif [ $r -eq 2 ]; then
     echo "::warning::$t hung on the emulator; running it again"
     run_file "$t" || status=1
   elif [ $r -ne 0 ]; then
