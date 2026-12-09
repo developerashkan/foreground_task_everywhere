@@ -42,6 +42,14 @@ abstract class TaskHandler {
   ///
   /// - AOS: only work Android 15+
   void onServiceTimeout(ForegroundServiceTypes type) {}
+
+  /// Called when iOS ends the continued processing started with
+  /// [FlutterForegroundTask.startIOSContinuedProcessing] before the work was
+  /// finished. The app goes back to normal background rules right after: save
+  /// what is needed now.
+  ///
+  /// - iOS: only iOS 26+
+  void onIOSContinuedProcessingExpired() {}
 }
 
 /// The starter that started the task.

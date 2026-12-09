@@ -4,7 +4,7 @@
 #
 Pod::Spec.new do |s|
   s.name             = 'foreground_task_everywhere'
-  s.version          = '0.2.0'
+  s.version          = '0.3.0-dev.1'
   s.summary          = 'iOS support of foreground_task_everywhere.'
   s.description      = <<-DESC
 Runs a foreground_task_everywhere TaskHandler on iOS, with background app refresh.
@@ -15,7 +15,7 @@ Runs a foreground_task_everywhere TaskHandler on iOS, with background app refres
   s.source           = { :path => '.' }
   s.source_files = 'foreground_task_everywhere/Sources/foreground_task_everywhere/**/*.swift', 'foreground_task_everywhere/Classes/**/*.{h,m}'
   s.dependency 'Flutter'
-  s.platform = :ios, '12.0'
+  s.platform = :ios, '13.0'
 
   # Flutter.framework does not contain a i386 slice.
   s.pod_target_xcconfig = { 'DEFINES_MODULE' => 'YES', 'EXCLUDED_ARCHS[sdk=iphonesimulator*]' => 'i386' }

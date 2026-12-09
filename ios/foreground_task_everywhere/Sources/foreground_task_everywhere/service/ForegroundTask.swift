@@ -25,6 +25,8 @@ class ForegroundTask {
   private var backgroundChannel: FlutterMethodChannel? = nil
   private var repeatTask: Timer? = nil
   private var isDestroyed: Bool = false
+  private var isStarted: Bool = false
+  private var startedCallbacks: [() -> Void] = []
   
   init(
     serviceStatus: BackgroundServiceStatus,
@@ -84,6 +86,7 @@ class ForegroundTask {
     switch call.method {
       case "start":
         start()
+        result(nil)
       default:
         result(FlutterMethodNotImplemented)
     }
@@ -102,6 +105,10 @@ class ForegroundTask {
         
         backgroundChannel?.invokeMethod(ACTION_TASK_START, arguments: starter.rawValue) { _ in
           self.runIfNotDestroyed {
+            self.isStarted = true
+            let callbacks = self.startedCallbacks
+            self.startedCallbacks = []
+            callbacks.forEach { $0() }
             self.startRepeatTask()
           }
         }
@@ -140,6 +147,26 @@ class ForegroundTask {
     repeatTask = nil
   }
   
+  /// Calls [callback] once the task's onStart has finished.
+  func whenStarted(_ callback: @escaping () -> Void) {
+    if isDestroyed { return }
+    if isStarted {
+      callback()
+    } else {
+      startedCallbacks.append(callback)
+    }
+  }
+
+  /// Runs onRepeatEvent once and calls [completion] when Dart has run it.
+  func runRepeatEventOnce(completion: @escaping () -> Void) {
+    guard !isDestroyed, let channel = backgroundChannel else {
+      completion()
+      return
+    }
+    channel.invokeMethod(ACTION_TASK_REPEAT_EVENT, arguments: nil) { _ in completion() }
+    taskLifecycleListener.onTaskRepeatEvent()
+  }
+
   func invokeMethod(_ method: String, arguments: Any?) {
     runIfNotDestroyed {
       backgroundChannel?.invokeMethod(method, arguments: arguments)
@@ -155,26 +182,45 @@ class ForegroundTask {
     }
   }
   
-  func destroy() {
-    runIfNotDestroyed {
-      stopRepeatTask()
-      
-      backgroundChannel?.setMethodCallHandler(nil)
-      if taskData.callbackHandle == nil {
-        taskLifecycleListener.onEngineWillDestroy()
-        flutterEngine?.destroyContext()
-        flutterEngine = nil
-      } else {
-        backgroundChannel?.invokeMethod(ACTION_TASK_DESTROY, arguments: nil) { _ in
-          self.flutterEngine?.destroyContext()
-          self.flutterEngine = nil
-        }
-        taskLifecycleListener.onTaskDestroy()
-        taskLifecycleListener.onEngineWillDestroy()
-      }
-      
-      isDestroyed = true
+  /// Destroys the task. [completion] is called once Dart's onDestroy has
+  /// finished and the engine is gone, or after 5 seconds at the latest: an
+  /// onDestroy that never answers must not keep the engine alive.
+  func destroy(completion: (() -> Void)? = nil) {
+    if isDestroyed {
+      completion?()
+      return
     }
+    stopRepeatTask()
+    startedCallbacks = []
+
+    // A Dart side that is still starting may call "start" now; answer it.
+    backgroundChannel?.setMethodCallHandler { _, result in result(nil) }
+    if taskData.callbackHandle == nil || backgroundChannel == nil {
+      taskLifecycleListener.onEngineWillDestroy()
+      destroyEngine()
+      completion?()
+    } else {
+      var finished = false
+      let finish: () -> Void = {
+        if finished { return }
+        finished = true
+        self.destroyEngine()
+        completion?()
+      }
+      backgroundChannel?.invokeMethod(ACTION_TASK_DESTROY, arguments: nil) { _ in finish() }
+      DispatchQueue.main.asyncAfter(deadline: .now() + 5) { finish() }
+      taskLifecycleListener.onTaskDestroy()
+      taskLifecycleListener.onEngineWillDestroy()
+    }
+
+    isDestroyed = true
+  }
+
+  private func destroyEngine() {
+    backgroundChannel?.setMethodCallHandler(nil)
+    backgroundChannel = nil
+    flutterEngine?.destroyContext()
+    flutterEngine = nil
   }
   
   private func runIfCallbackHandleExists(call: () -> Void) {

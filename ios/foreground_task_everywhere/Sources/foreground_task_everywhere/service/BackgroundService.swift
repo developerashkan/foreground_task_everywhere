@@ -32,6 +32,12 @@ class BackgroundService: NSObject {
     }
   }
   
+  func sendTaskEvent(_ method: String) {
+    if isRunningService {
+      foregroundTask?.invokeMethod(method, arguments: nil)
+    }
+  }
+
   func addTaskLifecycleListener(_ listener: FlutterForegroundTaskLifecycleListener) {
     taskLifecycleListeners.addListener(listener)
   }
@@ -73,7 +79,7 @@ class BackgroundService: NSObject {
     currForegroundTaskData = ForegroundTaskData.getData()
 
     switch backgroundServiceStatus.action {
-      case .API_START, .API_RESTART:
+      case .API_START, .API_RESTART, .SYSTEM_REFRESH:
         requestNotification()
         createForegroundTask()
         isRunningService = true
@@ -93,6 +99,7 @@ class BackgroundService: NSObject {
         }
         break
       case .API_STOP, .APP_TERMINATE:
+        ContinuedProcessing.shared.finish(success: true)
         destroyForegroundTask()
         removeAllNotification()
         isRunningService = false
@@ -199,6 +206,61 @@ class BackgroundService: NSObject {
     foregroundTask?.update(taskEventAction: currForegroundTaskOptions.eventAction)
   }
   
+  /// The app is about to be terminated: destroys the task and calls
+  /// [completion] when its onDestroy has finished (or after 5 s).
+  func terminate(completion: @escaping () -> Void) {
+    BackgroundServiceStatus.setData(action: .APP_TERMINATE)
+    backgroundServiceStatus = BackgroundServiceStatus.getData()
+    let task = foregroundTask
+    foregroundTask = nil
+    removeAllNotification()
+    isRunningService = false
+    ContinuedProcessing.shared.finish(success: false)
+    if let task = task {
+      task.destroy(completion: completion)
+    } else {
+      completion()
+    }
+  }
+
+  /// Background app refresh: runs the task's onRepeatEvent once and calls
+  /// [completion] when it has run.
+  ///
+  /// flutter_foreground_task only waited 25 seconds here, so nothing ran when
+  /// iOS had ended the app before waking it (upstream issue #374). Now, if
+  /// the service was running when iOS ended the app, the task is started
+  /// again (TaskStarter.system) before its onRepeatEvent runs.
+  func handleRefresh(completion: @escaping () -> Void) {
+    if isRunningService, let task = foregroundTask {
+      task.whenStarted { task.runRepeatEventOnce(completion: completion) }
+      return
+    }
+    let saved = BackgroundServiceStatus.getData().action
+    guard saved == .API_START || saved == .API_RESTART || saved == .API_UPDATE else {
+      completion()
+      return
+    }
+    notificationOptions = NotificationOptions.getData()
+    notificationContent = NotificationContent.getData()
+    currForegroundTaskOptions = ForegroundTaskOptions.getData()
+    currForegroundTaskData = ForegroundTaskData.getData()
+    backgroundServiceStatus = BackgroundServiceStatus(action: .SYSTEM_REFRESH)
+    createForegroundTask()
+    isRunningService = true
+    guard let task = foregroundTask else {
+      completion()
+      return
+    }
+    task.whenStarted { task.runRepeatEventOnce(completion: completion) }
+  }
+
+  /// For tests: forgets the running task the way a process end would,
+  /// without changing the stored state.
+  func simulateProcessEnd() {
+    destroyForegroundTask()
+    isRunningService = false
+  }
+
   private func destroyForegroundTask() {
     foregroundTask?.destroy()
     foregroundTask = nil

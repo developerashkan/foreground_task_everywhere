@@ -116,6 +116,26 @@ abstract class FlutterForegroundTaskPlatform extends PlatformInterface {
 
   Future<bool> openManufacturerBackgroundSettings() async => false;
 
+  Future<void> setIOSBackgroundRefreshEnabled(bool enabled) async {}
+
+  Future<bool> get isIOSBackgroundRefreshEnabled async => false;
+
+  Future<bool> debugSimulateIOSAppRefresh({bool afterProcessEnd = false}) async =>
+      false;
+
+  Future<void> debugSimulateIOSTerminate() async {}
+
+  Future<String?> startIOSContinuedProcessing(
+          {required String title, required String subtitle}) async =>
+      'Continued processing is only on iOS 26+.';
+
+  Future<void> updateIOSContinuedProcessing(
+      {double? progress, String? title, String? subtitle}) async {}
+
+  Future<void> stopIOSContinuedProcessing({bool success = true}) async {}
+
+  Future<String> get iOSContinuedProcessingState async => 'unsupported';
+
   Future<bool> get isIgnoringBatteryOptimizations {
     throw UnimplementedError(
       'isIgnoringBatteryOptimizations has not been implemented.',

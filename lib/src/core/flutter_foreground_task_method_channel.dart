@@ -144,6 +144,9 @@ class MethodChannelFlutterForegroundTask extends FlutterForegroundTaskPlatform {
         final bool isTimeout = call.arguments ?? false;
         await handler.onDestroy(timestamp, isTimeout);
         break;
+      case 'onIOSContinuedProcessingExpired':
+        handler.onIOSContinuedProcessingExpired();
+        break;
       case 'onServiceTimeout':
         handler.onServiceTimeout(ForegroundServiceTypes(call.arguments as int));
         break;
@@ -229,6 +232,71 @@ class MethodChannelFlutterForegroundTask extends FlutterForegroundTaskPlatform {
           false;
     }
     return false;
+  }
+
+  @override
+  Future<void> setIOSBackgroundRefreshEnabled(bool enabled) async {
+    if (platform.isIOS) {
+      await mMDChannel.invokeMethod('setIOSBackgroundRefreshEnabled', enabled);
+    }
+  }
+
+  @override
+  Future<bool> get isIOSBackgroundRefreshEnabled async {
+    if (platform.isIOS) {
+      return await mMDChannel
+              .invokeMethod<bool>('isIOSBackgroundRefreshEnabled') ??
+          false;
+    }
+    return false;
+  }
+
+  @override
+  Future<bool> debugSimulateIOSAppRefresh({bool afterProcessEnd = false}) async {
+    if (platform.isIOS) {
+      return await mMDChannel.invokeMethod<bool>(
+              'debugSimulateAppRefresh', afterProcessEnd) ??
+          false;
+    }
+    return false;
+  }
+
+  @override
+  Future<void> debugSimulateIOSTerminate() async {
+    if (platform.isIOS) {
+      await mMDChannel.invokeMethod('debugSimulateTerminate');
+    }
+  }
+
+  @override
+  Future<String?> startIOSContinuedProcessing(
+      {required String title, required String subtitle}) async {
+    if (!platform.isIOS) return 'Continued processing is only on iOS 26+.';
+    return mMDChannel.invokeMethod<String>('startIOSContinuedProcessing',
+        {'title': title, 'subtitle': subtitle});
+  }
+
+  @override
+  Future<void> updateIOSContinuedProcessing(
+      {double? progress, String? title, String? subtitle}) async {
+    if (platform.isIOS) {
+      await mMDChannel.invokeMethod('updateIOSContinuedProcessing',
+          {'progress': progress, 'title': title, 'subtitle': subtitle});
+    }
+  }
+
+  @override
+  Future<void> stopIOSContinuedProcessing({bool success = true}) async {
+    if (platform.isIOS) {
+      await mMDChannel.invokeMethod('stopIOSContinuedProcessing', success);
+    }
+  }
+
+  @override
+  Future<String> get iOSContinuedProcessingState async {
+    if (!platform.isIOS) return 'unsupported';
+    return await mMDChannel.invokeMethod<String>('iOSContinuedProcessingState') ??
+        'unsupported';
   }
 
   @override

@@ -135,6 +135,11 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+      - name: Use the newest Xcode (iOS 26 SDK for continued processing)
+        run: |
+          X=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          if [ -n "$X" ]; then sudo xcode-select -s "$X"; fi
+          xcodebuild -version
       - name: Boot a simulator
         run: |
           UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone')))")
@@ -145,8 +150,12 @@ jobs:
         # a second try instead of using up the job.
         run: |
           flutter build ios --simulator --debug
-          for i in 1 2; do
-            if perl -e 'alarm shift; exec @ARGV' 900 flutter test integration_test/plugin_integration_test.dart -d "$UDID"; then exit 0; fi
-            echo "::warning::iOS integration test failed or timed out (try $i)"
-          done
-          exit 1
+          run_file() {
+            for i in 1 2; do
+              if perl -e 'alarm shift; exec @ARGV' 900 flutter test "$1" -d "$UDID"; then return 0; fi
+              echo "::warning::$1 failed or timed out on iOS (try $i)"
+            done
+            return 1
+          }
+          run_file integration_test/plugin_integration_test.dart
+          run_file integration_test/ios_phase3_test.dart

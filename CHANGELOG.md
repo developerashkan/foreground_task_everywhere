@@ -1,3 +1,13 @@
+## 0.3.0-dev.1
+
+iOS fixes of `flutter_foreground_task` 11.0.3.
+
+* Background app refresh runs the task's `onRepeatEvent` once instead of only waiting 25 seconds, and starts the task again (`TaskStarter.system`) if iOS had ended the app while the service ran (#374).
+* When the app is ended, `onDestroy` gets up to 3 s with the main thread working, so its async work finishes; the app no longer uses up the 5 s iOS allows and gets killed with `0x8BADF00D` (#392, #399).
+* New `setIOSBackgroundRefreshEnabled` / `isIOSBackgroundRefreshEnabled`; nothing is scheduled when the refresh identifier is missing from Info.plist (idea of upstream PR #402).
+* iOS 26+: new `startIOSContinuedProcessing`, `updateIOSContinuedProcessing`, `stopIOSContinuedProcessing`, `iOSContinuedProcessingState` and `TaskHandler.onIOSContinuedProcessingExpired` (BGContinuedProcessingTask, #381).
+* The CocoaPods podspec asks for iOS 13, like Swift Package Manager (#364). Every iOS platform call answers.
+
 ## 0.2.0
 
 Android and iOS are now part of this package, and 10 problems behind 22 open issues of `flutter_foreground_task` 11.0.3 are fixed on Android. See "Fixed compared to flutter_foreground_task" in the README.

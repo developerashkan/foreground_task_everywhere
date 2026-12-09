@@ -13,19 +13,19 @@ Every platform is tested in CI on every commit: Android 10, 14 and 15 emulators,
 ## Why this package
 
 - **Cross-platform for real.** On desktop, closing the window hides it and the task keeps running; a tray icon (Windows), menu bar item (macOS) or panel indicator (Linux) takes the role of the notification, with its buttons in a menu; the app is kept out of Efficiency mode / App Nap; `autoRunOnBoot` becomes launch at login.
-- **Open bugs of `flutter_foreground_task` fixed.** 10 problems behind 22 open issues, from the start/stop crash to the Android 15 time limit and Google Play rejections, each with a test on Android emulators. See the table below.
+- **Open bugs of `flutter_foreground_task` fixed.** 15 problems behind 27 issues, from the start/stop crash, the Android 15 time limit and Google Play rejections to iOS background refresh that never ran Dart code, each with a test on Android emulators or the iOS simulator. See the table below.
 - **Made for apps that must stay connected**, such as a watch, Bluetooth or sensor companion: the service survives the Android 15 `dataSync` limit, manufacturer battery killers can be handled, and there is a guide (see "Staying connected").
 - **Same API, one dependency.** Change the import and two lines of native setup; data saved with `saveData` is kept.
 
 ## Problems? Tell me
 
-This package is actively maintained, and the remaining open issues of `flutter_foreground_task` are being fixed one by one (iOS background refresh and notification issues are next). If something does not work for you, on any platform, please [open an issue](https://github.com/developerashkan/foreground_task_everywhere/issues) with your platform, OS version and a short example, and I will fix it.
+This package is actively maintained, and the remaining open issues of `flutter_foreground_task` are being fixed one by one (notification issues are next). If something does not work for you, on any platform, please [open an issue](https://github.com/developerashkan/foreground_task_everywhere/issues) with your platform, OS version and a short example, and I will fix it.
 
 The Dart API and the Android and iOS code started from `flutter_foreground_task` 11.0.3 by Dev-hwang (MIT). This package is not made by the authors of `flutter_foreground_task`.
 
 ## Fixed compared to flutter_foreground_task
 
-Bugs of `flutter_foreground_task` 11.0.3 that are fixed in this package. Found another one? [Open an issue](https://github.com/developerashkan/foreground_task_everywhere/issues). Each one has a test that runs on Android emulators (Android 10, 14 and 15) in CI.
+Bugs of `flutter_foreground_task` 11.0.3 that are fixed in this package. Found another one? [Open an issue](https://github.com/developerashkan/foreground_task_everywhere/issues). Each one has a test that runs in CI, on Android emulators (Android 10, 14 and 15) or the iOS simulator.
 
 | Upstream issue | What happened | What changed |
 |---|---|---|
@@ -39,6 +39,11 @@ Bugs of `flutter_foreground_task` 11.0.3 that are fixed in this package. Found a
 | [#350](https://github.com/Dev-hwang/flutter_foreground_task/issues/350), [#345](https://github.com/Dev-hwang/flutter_foreground_task/issues/345), [PR #386](https://github.com/Dev-hwang/flutter_foreground_task/pull/386) | On Android 15 a `dataSync` service is stopped after 6 hours in 24, even when it also has a type without a limit such as `connectedDevice`, and the types could only be changed by restarting the service | The service goes on with its other types and the new `TaskHandler.onServiceTimeout(type)` is called. `updateService(serviceTypes: ...)` changes the types of the running service |
 | [#353](https://github.com/Dev-hwang/flutter_foreground_task/issues/353), [#308](https://github.com/Dev-hwang/flutter_foreground_task/issues/308), [#326](https://github.com/Dev-hwang/flutter_foreground_task/issues/326) | Every plugin of the app was registered in the service's engine, so plugins with process-wide state (JPush, IM SDKs...) broke when that engine was destroyed | `ForegroundTaskOptions(androidExcludedPlugins: [...])` keeps them out of it |
 | [#343](https://github.com/Dev-hwang/flutter_foreground_task/issues/343), [#315](https://github.com/Dev-hwang/flutter_foreground_task/issues/315) | Phones from Xiaomi, Huawei, Oppo, Vivo, Samsung and others kill the service unless the user allows the app on the manufacturer's own screen, and there was no way to open it | `isManufacturerBackgroundSettingsAvailable` and `openManufacturerBackgroundSettings()` |
+| **iOS** [#374](https://github.com/Dev-hwang/flutter_foreground_task/issues/374) | Background app refresh only waited 25 seconds: no Dart code ran in the background | Each refresh runs the task's `onRepeatEvent` once. If iOS had ended the app while the service ran, the task is started again first (`TaskStarter.system`) |
+| **iOS** [#392](https://github.com/Dev-hwang/flutter_foreground_task/issues/392), [#399](https://github.com/Dev-hwang/flutter_foreground_task/issues/399) | When the app was swiped away, `sleep(5)` blocked the main thread, so the async part of `onDestroy` never ran, and used up the 5 s iOS gives, so iOS killed the app (`0x8BADF00D`) | `onDestroy` gets up to 3 s with the main thread working, and the app returns as soon as it has finished |
+| **iOS** [PR #402](https://github.com/Dev-hwang/flutter_foreground_task/pull/402) | Apps that only need the Android service still scheduled iOS refreshes | `setIOSBackgroundRefreshEnabled(false)`; nothing is scheduled either when the identifier is missing from Info.plist |
+| **iOS** [#364](https://github.com/Dev-hwang/flutter_foreground_task/issues/364) | The CocoaPods and Swift Package Manager builds asked for different minimum iOS versions | Both need iOS 13 |
+| **iOS** [#381](https://github.com/Dev-hwang/flutter_foreground_task/issues/381) | No way to keep working in the background on iOS like an Android foreground service | iOS 26+: `startIOSContinuedProcessing(title:, subtitle:)` (BGContinuedProcessingTask), with progress, and `TaskHandler.onIOSContinuedProcessingExpired` |
 
 ## Install
 
@@ -136,6 +141,26 @@ In `ios/Runner/Info.plist`:
     <string>fetch</string>
 </array>
 ```
+
+Background refresh: iOS wakes the app now and then (every 15 minutes at best, as iOS decides, and not at all if the user turned Background App Refresh off) and the task's `onRepeatEvent` runs once. It is not a running service: on iOS a task only runs continuously while the app is on screen or in a short time after. Not needed (an Android-only service)? Call `FlutterForegroundTask.setIOSBackgroundRefreshEnabled(false)`.
+
+**iOS 26+, continued processing.** For work the user starts and expects to finish (an export, an upload, a long sync), iOS can keep the app running in the background and shows its progress in a system banner. Add this identifier too (the `$(PRODUCT_BUNDLE_IDENTIFIER)` part is filled in by Xcode):
+
+```xml
+<string>$(PRODUCT_BUNDLE_IDENTIFIER).foreground_task_everywhere.continued.*</string>
+```
+
+and `<string>processing</string>` to `UIBackgroundModes`. Then, right after the user's action, while the app is on screen:
+
+```dart
+final String? error = await FlutterForegroundTask.startIOSContinuedProcessing(
+  title: 'Exporting', subtitle: '0 of 120 photos');
+// error is null when iOS accepted it, otherwise it says why
+FlutterForegroundTask.updateIOSContinuedProcessing(progress: 0.4, subtitle: '48 of 120 photos');
+FlutterForegroundTask.stopIOSContinuedProcessing(); // when done
+```
+
+The progress calls work from the `TaskHandler` too. iOS can still end it early; `TaskHandler.onIOSContinuedProcessingExpired()` then runs. It ends by itself when the service stops.
 
 In `ios/Runner/AppDelegate.swift`, let the task use your plugins:
 
@@ -260,7 +285,7 @@ The task lives as long as your app's process. It is **not** a Windows service or
 ## Status
 
 - **Android:** every fix above has an integration test that runs in CI on Android 10 (API 29), 14 (API 34) and 15 (API 35) emulators; Android 15 runs with a shortened `dataSync` time limit to test the timeout.
-- **iOS:** the integration test passes in CI on the iOS simulator. Background refresh on iOS is still the upstream behavior; it is the next thing to be improved.
+- **iOS:** the integration test and the iOS fixes above pass in CI on the iOS simulator (refresh and app termination are simulated there, since the simulator cannot be made to run a real background refresh on demand). Continued processing is compiled with the iOS 26 SDK; it was not tried on a real device.
 - **Windows:** tested on Windows Server 2022 with the integration test and the example app (debug and release), and in CI on `windows-latest`.
 - **macOS:** the integration test passes in CI on `macos-latest` (Apple silicon) and `macos-15-intel`.
 - **Linux:** the integration test passes in CI on `ubuntu-latest` under Xvfb.

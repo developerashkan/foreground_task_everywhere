@@ -399,6 +399,68 @@ class FlutterForegroundTask {
   static Future<bool> openManufacturerBackgroundSettings() =>
       _platform.openManufacturerBackgroundSettings();
 
+  /// iOS: turns the background app refresh of this package on or off.
+  ///
+  /// On (the default), iOS wakes the app now and then (about every 15
+  /// minutes at best, as iOS decides) and the task's onRepeatEvent runs once.
+  /// If iOS had ended the app while the service ran, the task is started
+  /// again first, with TaskStarter.system. Turn it off if the app only needs
+  /// the Android service. The setting is kept across launches. Refresh also
+  /// needs the identifier in Info.plist; without it, nothing is scheduled.
+  static Future<void> setIOSBackgroundRefreshEnabled(bool enabled) =>
+      _platform.setIOSBackgroundRefreshEnabled(enabled);
+
+  /// iOS: whether [setIOSBackgroundRefreshEnabled] is on. False elsewhere.
+  static Future<bool> get isIOSBackgroundRefreshEnabled =>
+      _platform.isIOSBackgroundRefreshEnabled;
+
+  /// iOS 26+: asks iOS to keep the app running in the background, like an
+  /// Android foreground service, for work the user just started (an export,
+  /// an upload, a long sync). iOS shows [title] and [subtitle] with a
+  /// progress bar in a system banner; report progress with
+  /// [updateIOSContinuedProcessing] and call [stopIOSContinuedProcessing]
+  /// when the work is done. iOS may still end it early; the task's
+  /// onIOSContinuedProcessingExpired then runs. It ends by itself when the
+  /// service stops.
+  ///
+  /// Call it while the app is on screen, right after the user's action.
+  /// Needs `<bundle id>.foreground_task_everywhere.continued.*` in
+  /// BGTaskSchedulerPermittedIdentifiers. Returns null when iOS accepted the
+  /// request, or why it did not (older iOS, missing Info.plist entry, ...).
+  static Future<String?> startIOSContinuedProcessing(
+          {required String title, required String subtitle}) =>
+      _platform.startIOSContinuedProcessing(title: title, subtitle: subtitle);
+
+  /// iOS 26+: [progress] from 0 to 1, and an optional new title or subtitle
+  /// for the banner. Can be called from the TaskHandler.
+  static Future<void> updateIOSContinuedProcessing(
+          {double? progress, String? title, String? subtitle}) =>
+      _platform.updateIOSContinuedProcessing(
+          progress: progress, title: title, subtitle: subtitle);
+
+  /// iOS 26+: tells iOS the work is done (or failed, with [success] false).
+  static Future<void> stopIOSContinuedProcessing({bool success = true}) =>
+      _platform.stopIOSContinuedProcessing(success: success);
+
+  /// iOS 26+: "unsupported" (older iOS, not iOS, or no Info.plist entry),
+  /// "idle", "pending" (asked, iOS has not started it yet), "running",
+  /// "expired" or "finished".
+  static Future<String> get iOSContinuedProcessingState =>
+      _platform.iOSContinuedProcessingState;
+
+  /// iOS, for tests: does what iOS does on a background refresh. With
+  /// [afterProcessEnd], first forgets the running task, as if iOS had ended
+  /// the app. Returns once onRepeatEvent has run.
+  @visibleForTesting
+  static Future<bool> debugSimulateIOSAppRefresh({bool afterProcessEnd = false}) =>
+      _platform.debugSimulateIOSAppRefresh(afterProcessEnd: afterProcessEnd);
+
+  /// iOS, for tests: does what the app does when iOS ends it while the
+  /// service runs. Returns once onDestroy has finished (at most 3 s).
+  @visibleForTesting
+  static Future<void> debugSimulateIOSTerminate() =>
+      _platform.debugSimulateIOSTerminate();
+
   /// Returns whether the app has been excluded from battery optimization.
   static Future<bool> get isIgnoringBatteryOptimizations =>
       _platform.isIgnoringBatteryOptimizations;
