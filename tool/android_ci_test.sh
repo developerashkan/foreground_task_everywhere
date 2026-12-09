@@ -9,7 +9,7 @@ for t in integration_test/plugin_integration_test.dart integration_test/android_
 done
 if [ $status -ne 0 ]; then
   echo "::group::logcat"
-  adb logcat -d -v time | grep -E "AndroidRuntime|FATAL|ForegroundService|ForegroundTask|flutter|ActivityManager.*(fgs|Foreground|crash|Killing|died)" | tail -400
+  adb logcat -d -v time | grep -E "AndroidRuntime|FATAL|ForegroundService|ForegroundTask|flutter|STEP|ActivityManager.*(fgs|Foreground|crash|Killing|died)" | tail -400
   echo "::endgroup::"
 fi
 exit $status

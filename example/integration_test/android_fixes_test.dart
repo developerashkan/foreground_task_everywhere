@@ -5,6 +5,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foreground_task_everywhere/foreground_task_everywhere.dart';
@@ -66,7 +67,10 @@ void main() {
         ),
       );
 
+  void step(String s) => debugPrint('STEP $s');
+
   Future<void> start(Function callback, {List<ForegroundServiceTypes>? types}) async {
+    step('start');
     final Future<void> started = waitFor('start');
     final ServiceRequestResult r = await FlutterForegroundTask.startService(
       notificationTitle: 'fixes',
@@ -75,7 +79,9 @@ void main() {
       callback: callback,
     );
     expect(r, isA<ServiceRequestSuccess>(), reason: '$r');
+    step('startService returned');
     await started;
+    step('task started');
   }
 
   Future<void> stopped() async {
@@ -85,6 +91,7 @@ void main() {
   }
 
   Future<void> stop() async {
+    step('stop');
     if (await FlutterForegroundTask.isRunningService) {
       await FlutterForegroundTask.stopService();
     }
@@ -101,7 +108,7 @@ void main() {
     await start(tickCallback,
         types: [ForegroundServiceTypes.dataSync, ForegroundServiceTypes.camera]);
     await waitFor('tick');
-  }, skip: !android);
+  }, skip: !android, timeout: const Timeout(Duration(minutes: 2)));
 
   testWidgets('every platform call answers (#401)', (tester) async {
     init();
@@ -111,7 +118,7 @@ void main() {
     await channel.invokeMethod<void>('sendData', 'x').timeout(t);
     await channel.invokeMethod<void>('wakeUpScreen').timeout(t);
     await channel.invokeMethod<void>('setOnLockScreenVisibility', false).timeout(t);
-  }, skip: !android);
+  }, skip: !android, timeout: const Timeout(Duration(minutes: 2)));
 
   testWidgets('a restart overtaken by a stop does not crash (#316, #382)',
       (tester) async {
@@ -121,15 +128,18 @@ void main() {
       final FlutterForegroundTaskPlatform platform =
           FlutterForegroundTaskPlatform.instance;
       // Both commands reach the service before it handles the first one.
+      step('restart+stop $i');
       unawaited(platform.restartService());
       await platform.stopService();
+      step('stopService returned $i');
       await stopped();
+      step('stopped $i');
     }
     // Android crashes the app about 10 s after a start that never reached
     // startForeground(); still being here after that means it did not.
     await Future<void>.delayed(const Duration(seconds: 12));
     expect(await FlutterForegroundTask.isRunningService, isFalse);
-  }, skip: !android);
+  }, skip: !android, timeout: const Timeout(Duration(minutes: 2)));
 
   testWidgets('a task whose onDestroy hangs can be stopped and started again (#373)',
       (tester) async {
@@ -138,7 +148,7 @@ void main() {
     await stop();
     await start(tickCallback);
     await waitFor('tick');
-  }, skip: !android);
+  }, skip: !android, timeout: const Timeout(Duration(minutes: 2)));
 
   // Last: it sends the app to the background.
   testWidgets('stopWithTask keeps the service while the app is only in the '
@@ -149,5 +159,5 @@ void main() {
     await Future<void>.delayed(const Duration(seconds: 3));
     expect(await FlutterForegroundTask.isRunningService, isTrue);
     await waitFor('tick');
-  }, skip: !android);
+  }, skip: !android, timeout: const Timeout(Duration(minutes: 2)));
 }

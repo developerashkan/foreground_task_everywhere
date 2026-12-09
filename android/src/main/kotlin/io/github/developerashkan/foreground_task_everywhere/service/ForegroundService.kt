@@ -147,6 +147,7 @@ class ForegroundService : Service() {
         val foregroundRequired =
             intent?.getBooleanExtra(ServiceIntents.EXTRA_FOREGROUND_REQUIRED, false) == true
         val isSetStopWithTaskFlag = ForegroundServiceUtils.isSetStopWithTaskFlag(this)
+        Log.d(TAG, "onStartCommand action=$action foregroundRequired=$foregroundRequired startId=$startId")
         // The task reads the command to tell TaskStarter.developer from .system.
         foregroundServiceStatus = ForegroundServiceStatus(action)
 
@@ -213,6 +214,7 @@ class ForegroundService : Service() {
     override fun onDestroy() {
         super.onDestroy()
         TrackVisibilityUtils.uninstall()
+        Log.d(TAG, "onDestroy")
         val isTimeout = this.isTimeout
         destroyForegroundTask(isTimeout)
         stopForegroundService()
