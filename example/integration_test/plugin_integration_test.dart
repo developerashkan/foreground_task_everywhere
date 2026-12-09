@@ -41,7 +41,9 @@ void main() {
   // The task's engine runs this file's code in a second isolate. Let it be
   // destroyed before the run ends, so flutter test reads the results from
   // the right isolate (it lost them, or waited forever, otherwise).
-  tearDownAll(() => Future<void>.delayed(const Duration(seconds: 6)));
+  tearDownAll(() async {
+    if (Platform.isAndroid) await Future<void>.delayed(const Duration(seconds: 6));
+  });
 
   testWidgets('service runs a task with the real native side', (tester) async {
     final bool desktop =

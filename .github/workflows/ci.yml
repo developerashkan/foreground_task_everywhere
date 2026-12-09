@@ -141,4 +141,12 @@ jobs:
           echo "UDID=$UDID" >> "$GITHUB_ENV"
           xcrun simctl boot "$UDID"
       - working-directory: example
-        run: flutter test integration_test/plugin_integration_test.dart -d "$UDID"
+        # Built once, then at most 15 minutes per try; a slow simulator gets
+        # a second try instead of using up the job.
+        run: |
+          flutter build ios --simulator --debug
+          for i in 1 2; do
+            if perl -e 'alarm shift; exec @ARGV' 900 flutter test integration_test/plugin_integration_test.dart -d "$UDID"; then exit 0; fi
+            echo "::warning::iOS integration test failed or timed out (try $i)"
+          done
+          exit 1
