@@ -1,29 +1,85 @@
 # foreground_task_everywhere
 
-[`flutter_foreground_task`](https://pub.dev/packages/flutter_foreground_task) on **Android, iOS, Windows, macOS and Linux** with one dependency and one API.
+Foreground tasks on **Android, iOS, Windows, macOS and Linux** with one dependency and the API of [`flutter_foreground_task`](https://pub.dev/packages/flutter_foreground_task).
 
-`flutter_foreground_task` runs a `TaskHandler` in an Android foreground service (and as far as iOS allows). On desktop it has no implementation. Add this package instead, and the **same code** also works on Windows, macOS and Linux:
+A `TaskHandler` keeps running while your app is in the background: in an Android foreground service, as far as iOS allows, and on desktop in its own Dart isolate while the window is closed.
 
-- the `TaskHandler` runs in its own Dart isolate;
+On desktop:
+
 - **closing the window hides it**, and the task keeps running;
 - a **tray icon (Windows) / menu bar item (macOS) / panel indicator (Linux)** takes the role of the notification: the title and text become its tooltip, and the notification buttons go into its menu, along with "Open" and "Quit";
 - the app is kept out of **Efficiency mode (Windows 11) / App Nap (macOS)**, and with `allowWakeLock` it also keeps the computer from idle sleep (all three);
 - `autoRunOnBoot` registers **launch at login**.
 
-This is an unofficial companion package. It is not made by the authors of `flutter_foreground_task`.
+The Dart API and the Android and iOS code started from `flutter_foreground_task` 11.0.3 by Dev-hwang (MIT), and are maintained here so that their open bugs can be fixed. This package is not made by the authors of `flutter_foreground_task`.
 
 ## Install
 
 ```yaml
 dependencies:
-  foreground_task_everywhere: ^0.1.0
+  foreground_task_everywhere: ^0.2.0
 ```
 
 ```dart
 import 'package:foreground_task_everywhere/foreground_task_everywhere.dart';
 ```
 
-This package depends on `flutter_foreground_task` and re-exports its whole API. On Android and iOS that package does the work, exactly as before. On Windows, macOS and Linux this package registers itself as its implementation. If you already use `flutter_foreground_task`, you can keep your imports: only the dependency is new.
+### Android
+
+In `android/app/src/main/AndroidManifest.xml`, declare the service and the permissions of the [foreground service types](https://developer.android.com/develop/background-work/services/fgs/service-types) you use:
+
+```xml
+<manifest ...>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <application ...>
+        <service
+            android:name="io.github.developerashkan.foreground_task_everywhere.service.ForegroundService"
+            android:foregroundServiceType="dataSync"
+            android:exported="false" />
+    </application>
+</manifest>
+```
+
+### iOS
+
+In `ios/Runner/Info.plist`:
+
+```xml
+<key>BGTaskSchedulerPermittedIdentifiers</key>
+<array>
+    <string>io.github.developerashkan.foreground_task_everywhere.refresh</string>
+</array>
+<key>UIBackgroundModes</key>
+<array>
+    <string>fetch</string>
+</array>
+```
+
+In `ios/Runner/AppDelegate.swift`, let the task use your plugins:
+
+```swift
+import foreground_task_everywhere
+
+// in application(_:didFinishLaunchingWithOptions:)
+SwiftFlutterForegroundTaskPlugin.setPluginRegistrantCallback { registry in
+  GeneratedPluginRegistrant.register(with: registry)
+}
+UNUserNotificationCenter.current().delegate = self
+```
+
+### Moving from flutter_foreground_task
+
+1. Replace the dependency `flutter_foreground_task` with `foreground_task_everywhere`.
+2. Replace `import 'package:flutter_foreground_task/flutter_foreground_task.dart'` with `import 'package:foreground_task_everywhere/foreground_task_everywhere.dart'`. Classes, methods and callbacks are the same.
+3. Android: the service name becomes `io.github.developerashkan.foreground_task_everywhere.service.ForegroundService`.
+4. iOS: the refresh identifier becomes `io.github.developerashkan.foreground_task_everywhere.refresh`, and the Swift module is `foreground_task_everywhere`.
+
+Data saved with `saveData` is kept.
+
+### Linux
 
 Linux needs `libayatana-appindicator3-1` (or `libappindicator3-1`) at run time for the panel icon. On GNOME it also needs the AppIndicator extension, which Ubuntu enables by default. Without them the task still runs, but there is no icon and closing the window quits the app.
 
@@ -95,7 +151,7 @@ Future<void> main() async {
 
 A foreground service is an Android concept. Desktop systems have no direct equivalent, so here is exactly what you get:
 
-| | Android (upstream) | Windows | macOS | Linux |
+| | Android | Windows | macOS | Linux |
 |---|---|---|---|---|
 | Task keeps running when the UI is closed | ✅ | ✅ window is hidden | ✅ app is hidden (Cmd+H) | ✅ window is hidden¹ |
 | Persistent indicator | notification | tray icon + menu | menu bar item + menu | AppIndicator + menu |
@@ -132,7 +188,7 @@ The task lives as long as your app's process. It is **not** a Windows service or
 
 ## Credits
 
-Built on the public API of [`flutter_foreground_task`](https://github.com/Dev-hwang/flutter_foreground_task) by Dev-hwang (MIT). No code from that package is copied; this package depends on it.
+The Dart API and the Android and iOS code come from [`flutter_foreground_task`](https://github.com/Dev-hwang/flutter_foreground_task) by Dev-hwang (MIT, see LICENSE). Thank you! More guides from that package: [notification icon](documentation/customize_notification_icon.md), [models](documentation/models_documentation.md), [utilities](documentation/utility_documentation.md).
 
 ## License
 

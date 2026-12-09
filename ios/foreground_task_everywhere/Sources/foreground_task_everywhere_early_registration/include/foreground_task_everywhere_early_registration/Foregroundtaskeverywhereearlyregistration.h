@@ -1,0 +1,6 @@
+#ifndef ForegroundTaskEverywhereEarlyRegistration_h
+#define ForegroundTaskEverywhereEarlyRegistration_h
+
+extern void foreground_task_everywhere_register_app_refresh(void);
+
+#endif

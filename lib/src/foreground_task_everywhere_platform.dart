@@ -3,15 +3,15 @@ import 'dart:developer' as dev;
 import 'dart:isolate';
 
 import 'package:flutter/services.dart';
-import 'package:flutter_foreground_task/flutter_foreground_task.dart';
-import 'package:flutter_foreground_task/flutter_foreground_task_platform_interface.dart';
+import 'core/flutter_foreground_task.dart';
+import 'core/flutter_foreground_task_platform_interface.dart';
 
 import 'desktop_task_options.dart';
 import 'native_bridge.dart';
 import 'protocol.dart';
 import 'task_isolate.dart';
 
-/// Windows and macOS implementation of `flutter_foreground_task`.
+/// Windows, macOS and Linux implementation of the platform interface.
 ///
 /// You do not use this class directly: add the package to your app and keep
 /// calling `FlutterForegroundTask` as usual. The `TaskHandler` runs in a
@@ -23,7 +23,7 @@ import 'task_isolate.dart';
 class ForegroundTaskDesktop extends FlutterForegroundTaskPlatform
     implements NativeEvents {
   ForegroundTaskDesktop({NativeBridge? bridge})
-      : _bridge = bridge ?? MethodChannelNativeBridge();
+    : _bridge = bridge ?? MethodChannelNativeBridge();
 
   /// Called by Flutter's plugin registrant on Windows and macOS.
   static void registerWith() {
@@ -50,13 +50,15 @@ class ForegroundTaskDesktop extends FlutterForegroundTaskPlatform
   /// `ForegroundTaskOptions.autoRunOnBoot` adds. Use it at startup to start
   /// the service again (the task does not resume by itself after a restart).
   /// On macOS this is always `false`: the system gives no such signal.
-  static Future<bool> wasLaunchedAtLogin() {
+  /// On Android and iOS it is always `false`; there, a task started at boot
+  /// gets [TaskStarter.system] in [TaskHandler.onStart].
+  static Future<bool> wasLaunchedAtLogin() async {
     final FlutterForegroundTaskPlatform instance =
         FlutterForegroundTaskPlatform.instance;
-    final NativeBridge bridge = instance is ForegroundTaskDesktop
-        ? instance._bridge
-        : MethodChannelNativeBridge();
-    return bridge.wasLaunchedAtLogin();
+    if (instance is ForegroundTaskDesktop) {
+      return instance._bridge.wasLaunchedAtLogin();
+    }
+    return false;
   }
 
   final NativeBridge _bridge;
@@ -79,13 +81,13 @@ class ForegroundTaskDesktop extends FlutterForegroundTaskPlatform
   bool get hasTask => _task != null;
 
   Map<String, dynamic> _indicatorArgs() => {
-        'title': _title,
-        'text': _text,
-        'buttons': _buttons,
-        'keepAwake': _keepAwake,
-        'launchAtLogin': _launchAtLogin,
-        'desktop': _desktopOptions.toJson(),
-      };
+    'title': _title,
+    'text': _text,
+    'buttons': _buttons,
+    'keepAwake': _keepAwake,
+    'launchAtLogin': _launchAtLogin,
+    'desktop': _desktopOptions.toJson(),
+  };
 
   void _bindEvents() {
     if (_eventsBound) return;
@@ -145,14 +147,15 @@ class ForegroundTaskDesktop extends FlutterForegroundTaskPlatform
     List<NotificationButton>? notificationButtons,
     String? notificationInitialRoute,
     Function? callback,
-  }) =>
-      _applyUpdate(encodeUpdate(
-        options: foregroundTaskOptions,
-        title: notificationTitle,
-        text: notificationText,
-        buttons: notificationButtons,
-        callback: callback,
-      ));
+  }) => _applyUpdate(
+    encodeUpdate(
+      options: foregroundTaskOptions,
+      title: notificationTitle,
+      text: notificationText,
+      buttons: notificationButtons,
+      callback: callback,
+    ),
+  );
 
   Future<void> _applyUpdate(Map<Object?, Object?> u) async {
     if (!_running) throw ServiceNotStartedException();
@@ -161,10 +164,7 @@ class ForegroundTaskDesktop extends FlutterForegroundTaskPlatform
     if (u['buttons'] != null) {
       _buttons = [
         for (final Object? b in u['buttons'] as List)
-          {
-            'id': '${(b as Map)['id']}',
-            'text': '${b['text']}',
-          },
+          {'id': '${(b as Map)['id']}', 'text': '${b['text']}'},
       ];
     }
     if (u['allowWakeLock'] != null) _keepAwake = u['allowWakeLock'] as bool;
@@ -292,8 +292,10 @@ class ForegroundTaskDesktop extends FlutterForegroundTaskPlatform
     _task = null;
     task.send({kType: kDestroy, kValue: isTimeout});
     // Give onDestroy time to finish, but do not hang stopService forever.
-    await task.destroyed.future
-        .timeout(const Duration(seconds: 10), onTimeout: () {});
+    await task.destroyed.future.timeout(
+      const Duration(seconds: 10),
+      onTimeout: () {},
+    );
     task.isolate?.kill(priority: Isolate.immediate);
     task.close();
   }
@@ -311,8 +313,7 @@ class ForegroundTaskDesktop extends FlutterForegroundTaskPlatform
     () async {
       if (_running) await stopService();
       await _bridge.quitApp();
-    }()
-        .catchError(_logError);
+    }().catchError(_logError);
   }
 
   // ====================== Communication ======================
@@ -367,11 +368,11 @@ class ForegroundTaskDesktop extends FlutterForegroundTaskPlatform
   Future<bool> openAlarmsAndRemindersSettings() async => true;
 
   static List<Map<String, String>> _encodeButtons(
-          List<NotificationButton>? buttons) =>
-      [
-        for (final NotificationButton b in buttons ?? const [])
-          {'id': b.id, 'text': b.text},
-      ];
+    List<NotificationButton>? buttons,
+  ) => [
+    for (final NotificationButton b in buttons ?? const [])
+      {'id': b.id, 'text': b.text},
+  ];
 
   static void _logError(Object e, [StackTrace? s]) {
     dev.log('$e${s == null ? '' : '\n$s'}', name: 'foreground_task_everywhere');

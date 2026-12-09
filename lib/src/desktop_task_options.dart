@@ -63,15 +63,15 @@ class DesktopTaskOptions {
   final bool windowsDisableEfficiencyMode;
 
   Map<String, dynamic> toJson() => {
-        'hideWindowOnClose': hideWindowOnClose,
-        'showOpenMenuItem': showOpenMenuItem,
-        'openMenuLabel': openMenuLabel,
-        'showQuitMenuItem': showQuitMenuItem,
-        'quitMenuLabel': quitMenuLabel,
-        'windowsTrayIconPath': windowsTrayIconPath,
-        'macosStatusIconPath': macosStatusIconPath,
-        'linuxTrayIconPath': linuxTrayIconPath,
-        'macosHideDockIconWhenHidden': macosHideDockIconWhenHidden,
-        'windowsDisableEfficiencyMode': windowsDisableEfficiencyMode,
-      };
+    'hideWindowOnClose': hideWindowOnClose,
+    'showOpenMenuItem': showOpenMenuItem,
+    'openMenuLabel': openMenuLabel,
+    'showQuitMenuItem': showQuitMenuItem,
+    'quitMenuLabel': quitMenuLabel,
+    'windowsTrayIconPath': windowsTrayIconPath,
+    'macosStatusIconPath': macosStatusIconPath,
+    'linuxTrayIconPath': linuxTrayIconPath,
+    'macosHideDockIconWhenHidden': macosHideDockIconWhenHidden,
+    'windowsDisableEfficiencyMode': windowsDisableEfficiencyMode,
+  };
 }

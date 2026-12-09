@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:isolate';
 
-import 'package:flutter_foreground_task/flutter_foreground_task_platform_interface.dart';
+import 'package:foreground_task_everywhere/foreground_task_everywhere_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foreground_task_everywhere/foreground_task_everywhere.dart';
 import 'package:foreground_task_everywhere/src/native_bridge.dart';
@@ -14,25 +14,35 @@ void echoCallback() => FlutterForegroundTask.setTaskHandler(EchoHandler());
 
 @pragma('vm:entry-point')
 void onceCallback() => FlutterForegroundTask.setTaskHandler(
-    EchoHandler(onRepeat: (h) => FlutterForegroundTask.sendDataToMain('once')));
+  EchoHandler(onRepeat: (h) => FlutterForegroundTask.sendDataToMain('once')),
+);
 
 @pragma('vm:entry-point')
-void selfUpdateCallback() => FlutterForegroundTask.setTaskHandler(EchoHandler(
+void selfUpdateCallback() => FlutterForegroundTask.setTaskHandler(
+  EchoHandler(
     onRepeat: (h) => FlutterForegroundTask.updateService(
-        notificationTitle: 'tick ${++h.ticks}', notificationText: 'from task')));
+      notificationTitle: 'tick ${++h.ticks}',
+      notificationText: 'from task',
+    ),
+  ),
+);
 
 @pragma('vm:entry-point')
 void selfStopCallback() => FlutterForegroundTask.setTaskHandler(
-    EchoHandler(onRepeat: (h) => FlutterForegroundTask.stopService()));
+  EchoHandler(onRepeat: (h) => FlutterForegroundTask.stopService()),
+);
 
 @pragma('vm:entry-point')
-void crashCallback() => FlutterForegroundTask.setTaskHandler(EchoHandler(
+void crashCallback() => FlutterForegroundTask.setTaskHandler(
+  EchoHandler(
     onStartHook: (starter) {
       if (starter == TaskStarter.developer) {
         // Kill the isolate as a crash would.
         Timer(const Duration(milliseconds: 50), () => Isolate.exit());
       }
-    }));
+    },
+  ),
+);
 
 class EchoHandler extends TaskHandler {
   EchoHandler({this.onRepeat, this.onStartHook});
@@ -130,8 +140,10 @@ void main() {
   late ForegroundTaskDesktop platform;
   late StreamController<Object> received;
 
-  void initService(ForegroundTaskEventAction action,
-      {bool autoRunOnBoot = false}) {
+  void initService(
+    ForegroundTaskEventAction action, {
+    bool autoRunOnBoot = false,
+  }) {
     FlutterForegroundTask.init(
       androidNotificationOptions: AndroidNotificationOptions(
         channelId: 'test',
@@ -191,7 +203,7 @@ void main() {
     expect(args['title'], 'Title');
     expect(args['text'], 'Text');
     expect(args['buttons'], [
-      {'id': 'a', 'text': 'A'}
+      {'id': 'a', 'text': 'A'},
     ]);
     expect(args['keepAwake'], isTrue);
     expect(args['launchAtLogin'], isTrue);
@@ -201,30 +213,41 @@ void main() {
   test('a second start fails while running', () async {
     initService(ForegroundTaskEventAction.nothing());
     await FlutterForegroundTask.startService(
-        notificationTitle: 't', notificationText: 't', callback: echoCallback);
+      notificationTitle: 't',
+      notificationText: 't',
+      callback: echoCallback,
+    );
     final ServiceRequestResult r = await FlutterForegroundTask.startService(
-        notificationTitle: 't', notificationText: 't', callback: echoCallback);
+      notificationTitle: 't',
+      notificationText: 't',
+      callback: echoCallback,
+    );
     expect(r, isA<ServiceRequestFailure>());
-    expect((r as ServiceRequestFailure).error,
-        isA<ServiceAlreadyStartedException>());
+    expect(
+      (r as ServiceRequestFailure).error,
+      isA<ServiceAlreadyStartedException>(),
+    );
   });
 
   test('data, button and indicator press reach the handler', () async {
     initService(ForegroundTaskEventAction.nothing());
     final Future<Object> started = next();
     await FlutterForegroundTask.startService(
-        notificationTitle: 't', notificationText: 't', callback: echoCallback);
+      notificationTitle: 't',
+      notificationText: 't',
+      callback: echoCallback,
+    );
     await started;
 
     final Future<void> echo = waitFor({
       'echo': {
         'n': 1,
-        'l': [1, 2]
-      }
+        'l': [1, 2],
+      },
     });
     FlutterForegroundTask.sendDataToTask({
       'n': 1,
-      'l': [1, 2]
+      'l': [1, 2],
     });
     await echo;
 
@@ -241,7 +264,10 @@ void main() {
     initService(ForegroundTaskEventAction.nothing());
     final Future<void> echo = waitFor({'echo': 'early'});
     await FlutterForegroundTask.startService(
-        notificationTitle: 't', notificationText: 't', callback: echoCallback);
+      notificationTitle: 't',
+      notificationText: 't',
+      callback: echoCallback,
+    );
     FlutterForegroundTask.sendDataToTask('early');
     await echo;
   });
@@ -250,7 +276,10 @@ void main() {
     initService(ForegroundTaskEventAction.nothing());
     final Future<Object> started = next();
     await FlutterForegroundTask.startService(
-        notificationTitle: 't', notificationText: 't', callback: echoCallback);
+      notificationTitle: 't',
+      notificationText: 't',
+      callback: echoCallback,
+    );
     await started;
 
     final Future<void> destroyed = waitFor('destroy:false');
@@ -266,16 +295,20 @@ void main() {
     initService(ForegroundTaskEventAction.once());
     final Future<void> once = waitFor('once');
     await FlutterForegroundTask.startService(
-        notificationTitle: 't', notificationText: 't', callback: onceCallback);
+      notificationTitle: 't',
+      notificationText: 't',
+      callback: onceCallback,
+    );
     await once;
   });
 
   test('updateService from the task updates the indicator', () async {
     initService(ForegroundTaskEventAction.repeat(30));
     await FlutterForegroundTask.startService(
-        notificationTitle: 't',
-        notificationText: 't',
-        callback: selfUpdateCallback);
+      notificationTitle: 't',
+      notificationText: 't',
+      callback: selfUpdateCallback,
+    );
     final DateTime until = DateTime.now().add(const Duration(seconds: 10));
     while (!bridge.calls.contains('update') && DateTime.now().isBefore(until)) {
       await Future<void>.delayed(const Duration(milliseconds: 20));
@@ -290,9 +323,10 @@ void main() {
     initService(ForegroundTaskEventAction.repeat(30));
     final Future<void> destroyed = waitFor('destroy:false');
     await FlutterForegroundTask.startService(
-        notificationTitle: 't',
-        notificationText: 't',
-        callback: selfStopCallback);
+      notificationTitle: 't',
+      notificationText: 't',
+      callback: selfStopCallback,
+    );
     await destroyed;
     final DateTime until = DateTime.now().add(const Duration(seconds: 10));
     while (await FlutterForegroundTask.isRunningService &&
@@ -307,7 +341,10 @@ void main() {
     initService(ForegroundTaskEventAction.nothing());
     final Future<void> restarted = waitFor('start:system');
     await FlutterForegroundTask.startService(
-        notificationTitle: 't', notificationText: 't', callback: crashCallback);
+      notificationTitle: 't',
+      notificationText: 't',
+      callback: crashCallback,
+    );
     await restarted;
     expect(platform.hasTask, isTrue);
   });
@@ -316,12 +353,16 @@ void main() {
     initService(ForegroundTaskEventAction.nothing());
     final Future<Object> started = next();
     await FlutterForegroundTask.startService(
-        notificationTitle: 't', notificationText: 't', callback: echoCallback);
+      notificationTitle: 't',
+      notificationText: 't',
+      callback: echoCallback,
+    );
     await started;
     final Future<void> repeat = waitFor('repeat');
     await FlutterForegroundTask.updateService(
       foregroundTaskOptions: ForegroundTaskOptions(
-          eventAction: ForegroundTaskEventAction.repeat(30)),
+        eventAction: ForegroundTaskEventAction.repeat(30),
+      ),
       notificationText: 'new text',
     );
     await repeat;
@@ -331,7 +372,9 @@ void main() {
   test('without a callback only the indicator runs', () async {
     initService(ForegroundTaskEventAction.nothing());
     await FlutterForegroundTask.startService(
-        notificationTitle: 't', notificationText: 't');
+      notificationTitle: 't',
+      notificationText: 't',
+    );
     expect(platform.hasTask, isFalse);
     expect(await FlutterForegroundTask.isRunningService, isTrue);
   });
@@ -340,7 +383,10 @@ void main() {
     initService(ForegroundTaskEventAction.nothing());
     final Future<Object> started = next();
     await FlutterForegroundTask.startService(
-        notificationTitle: 't', notificationText: 't', callback: echoCallback);
+      notificationTitle: 't',
+      notificationText: 't',
+      callback: echoCallback,
+    );
     await started;
     final Future<void> destroyed = waitFor('destroy:false');
     bridge.events!.onQuitRequested();
@@ -363,19 +409,26 @@ void main() {
   });
 
   test('desktop has no Android permission gates', () async {
-    expect(await FlutterForegroundTask.checkNotificationPermission(),
-        NotificationPermission.granted);
+    expect(
+      await FlutterForegroundTask.checkNotificationPermission(),
+      NotificationPermission.granted,
+    );
     expect(await FlutterForegroundTask.isIgnoringBatteryOptimizations, isTrue);
     expect(await FlutterForegroundTask.canScheduleExactAlarms, isTrue);
   });
 
   test('configure is reflected in the indicator arguments', () async {
-    await ForegroundTaskDesktop.configure(const DesktopTaskOptions(
-        quitMenuLabel: 'Exit', hideWindowOnClose: false));
-    addTearDown(() => ForegroundTaskDesktop.configure(const DesktopTaskOptions()));
+    await ForegroundTaskDesktop.configure(
+      const DesktopTaskOptions(quitMenuLabel: 'Exit', hideWindowOnClose: false),
+    );
+    addTearDown(
+      () => ForegroundTaskDesktop.configure(const DesktopTaskOptions()),
+    );
     initService(ForegroundTaskEventAction.nothing());
     await FlutterForegroundTask.startService(
-        notificationTitle: 't', notificationText: 't');
+      notificationTitle: 't',
+      notificationText: 't',
+    );
     final Map desktop = bridge.indicatorArgs.single['desktop'] as Map;
     expect(desktop['quitMenuLabel'], 'Exit');
     expect(desktop['hideWindowOnClose'], isFalse);

@@ -7,8 +7,9 @@ import 'package:foreground_task_everywhere/foreground_task_everywhere.dart';
 
 /// Where the task writes a line every second, so you can see it keeps
 /// running after the window is closed.
-File heartbeatFile() =>
-    File('${Directory.systemTemp.path}${Platform.pathSeparator}foreground_task_everywhere_heartbeat.log');
+File heartbeatFile() => File(
+  '${Directory.systemTemp.path}${Platform.pathSeparator}foreground_task_everywhere_heartbeat.log',
+);
 
 // --------------------------------------------------------------- the task
 
@@ -21,9 +22,10 @@ class CounterTaskHandler extends TaskHandler {
   int _count = 0;
 
   void _log(String line) => heartbeatFile().writeAsStringSync(
-      '${DateTime.now().toIso8601String()} $line\n',
-      mode: FileMode.append,
-      flush: true);
+    '${DateTime.now().toIso8601String()} $line\n',
+    mode: FileMode.append,
+    flush: true,
+  );
 
   @override
   Future<void> onStart(DateTime timestamp, TaskStarter starter) async {
@@ -109,10 +111,10 @@ class ExampleApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-        title: 'foreground_task_everywhere',
-        theme: ThemeData(colorSchemeSeed: Colors.teal, useMaterial3: true),
-        home: const HomePage(),
-      );
+    title: 'foreground_task_everywhere',
+    theme: ThemeData(colorSchemeSeed: Colors.teal, useMaterial3: true),
+    home: const HomePage(),
+  );
 }
 
 class HomePage extends StatefulWidget {
@@ -149,8 +151,9 @@ class _HomePageState extends State<HomePage> {
   Future<void> _start() async {
     final ServiceRequestResult r = await startCounterTask();
     if (r is ServiceRequestFailure && mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('${r.error}')));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('${r.error}')));
     }
     await _refresh();
   }
@@ -170,8 +173,10 @@ class _HomePageState extends State<HomePage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(_running ? 'The task is running.' : 'The task is stopped.',
-                style: text.headlineSmall),
+            Text(
+              _running ? 'The task is running.' : 'The task is stopped.',
+              style: text.headlineSmall,
+            ),
             const SizedBox(height: 8),
             Text('Last count from the task: ${_lastCount ?? '-'}'),
             const SizedBox(height: 8),
@@ -182,25 +187,35 @@ class _HomePageState extends State<HomePage> {
               style: text.bodyMedium,
             ),
             const SizedBox(height: 8),
-            SelectableText('Heartbeat file: ${heartbeatFile().path}',
-                style: text.bodySmall),
+            SelectableText(
+              'Heartbeat file: ${heartbeatFile().path}',
+              style: text.bodySmall,
+            ),
             const SizedBox(height: 24),
-            Wrap(spacing: 12, runSpacing: 12, children: [
-              FilledButton(
+            Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                FilledButton(
                   onPressed: _running ? null : _start,
-                  child: const Text('Start task')),
-              OutlinedButton(
+                  child: const Text('Start task'),
+                ),
+                OutlinedButton(
                   onPressed: _running ? _stop : null,
-                  child: const Text('Stop task')),
-              OutlinedButton(
+                  child: const Text('Stop task'),
+                ),
+                OutlinedButton(
                   onPressed: _running
                       ? () => FlutterForegroundTask.sendDataToTask('reset')
                       : null,
-                  child: const Text('Send "reset"')),
-              OutlinedButton(
+                  child: const Text('Send "reset"'),
+                ),
+                OutlinedButton(
                   onPressed: FlutterForegroundTask.minimizeApp,
-                  child: const Text('Hide window')),
-            ]),
+                  child: const Text('Hide window'),
+                ),
+              ],
+            ),
           ],
         ),
       ),

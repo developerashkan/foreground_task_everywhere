@@ -1,4 +1,4 @@
-import 'package:flutter_foreground_task/flutter_foreground_task.dart';
+import 'core/flutter_foreground_task.dart';
 
 // Messages between the main isolate and the task isolate. Each message is a
 // map {kType: <one of the names below>, kValue: <payload>}.
@@ -28,14 +28,13 @@ Map<String, Object?> encodeUpdate({
   String? text,
   List<NotificationButton>? buttons,
   Function? callback,
-}) =>
-    {
-      'action': options?.eventAction.toJson(),
-      'allowWakeLock': options?.allowWakeLock,
-      'autoRunOnBoot': options?.autoRunOnBoot,
-      'allowAutoRestart': options?.allowAutoRestart,
-      'title': title,
-      'text': text,
-      'buttons': buttons?.map((b) => {'id': b.id, 'text': b.text}).toList(),
-      'callback': callback,
-    };
+}) => {
+  'action': options?.eventAction.toJson(),
+  'allowWakeLock': options?.allowWakeLock,
+  'autoRunOnBoot': options?.autoRunOnBoot,
+  'allowAutoRestart': options?.allowAutoRestart,
+  'title': title,
+  'text': text,
+  'buttons': buttons?.map((b) => {'id': b.id, 'text': b.text}).toList(),
+  'callback': callback,
+};

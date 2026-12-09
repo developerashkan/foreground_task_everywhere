@@ -1,8 +1,9 @@
-// Runs on a real Windows or macOS host:
-//   flutter test integration_test -d windows
+// Runs on every platform:
+//   flutter test integration_test -d windows   (or an emulator / simulator)
 import 'dart:async';
+import 'dart:io';
 
-import 'package:flutter_foreground_task/flutter_foreground_task_platform_interface.dart';
+import 'package:foreground_task_everywhere/foreground_task_everywhere_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foreground_task_everywhere/foreground_task_everywhere.dart';
 import 'package:integration_test/integration_test.dart';
@@ -37,9 +38,15 @@ class _ItHandler extends TaskHandler {
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('service runs a task with the real native side',
-      (tester) async {
-    expect(FlutterForegroundTaskPlatform.instance, isA<ForegroundTaskDesktop>());
+  testWidgets('service runs a task with the real native side', (tester) async {
+    final bool desktop =
+        Platform.isWindows || Platform.isMacOS || Platform.isLinux;
+    expect(
+      FlutterForegroundTaskPlatform.instance,
+      desktop
+          ? isA<ForegroundTaskDesktop>()
+          : isA<MethodChannelFlutterForegroundTask>(),
+    );
 
     final StreamController<Object> events = StreamController.broadcast();
     FlutterForegroundTask.initCommunicationPort();
@@ -59,11 +66,14 @@ void main() {
     }
 
     FlutterForegroundTask.init(
-      androidNotificationOptions:
-          AndroidNotificationOptions(channelId: 'it', channelName: 'it'),
+      androidNotificationOptions: AndroidNotificationOptions(
+        channelId: 'it',
+        channelName: 'it',
+      ),
       iosNotificationOptions: const IOSNotificationOptions(),
       foregroundTaskOptions: ForegroundTaskOptions(
-          eventAction: ForegroundTaskEventAction.repeat(200)),
+        eventAction: ForegroundTaskEventAction.repeat(200),
+      ),
     );
 
     final Future<void> started = waitFor('start');
@@ -82,20 +92,24 @@ void main() {
     FlutterForegroundTask.sendDataToTask('hello');
     await echo;
 
-    // The window can be hidden and shown again while the task runs. The
-    // first check fails if the plugin cannot find the app window at all.
-    expect(await FlutterForegroundTask.isAppOnForeground, isTrue);
-    FlutterForegroundTask.minimizeApp();
-    expect(await foregroundBecomes(false), isFalse);
-    await waitFor('tick');
-    FlutterForegroundTask.launchApp();
-    expect(await foregroundBecomes(true), isTrue);
+    if (desktop) {
+      // The window can be hidden and shown again while the task runs. The
+      // first check fails if the plugin cannot find the app window at all.
+      expect(await FlutterForegroundTask.isAppOnForeground, isTrue);
+      FlutterForegroundTask.minimizeApp();
+      expect(await foregroundBecomes(false), isFalse);
+      await waitFor('tick');
+      FlutterForegroundTask.launchApp();
+      expect(await foregroundBecomes(true), isTrue);
+    }
 
     expect(await ForegroundTaskDesktop.wasLaunchedAtLogin(), isFalse);
 
     final Future<void> destroyed = waitFor('destroy');
-    expect(await FlutterForegroundTask.stopService(),
-        isA<ServiceRequestSuccess>());
+    expect(
+      await FlutterForegroundTask.stopService(),
+      isA<ServiceRequestSuccess>(),
+    );
     await destroyed;
     expect(await FlutterForegroundTask.isRunningService, isFalse);
     await events.close();

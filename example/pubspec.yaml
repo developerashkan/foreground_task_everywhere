@@ -17,7 +17,6 @@ dependencies:
   flutter:
     sdk: flutter
 
-  flutter_foreground_task: ^11.0.3
   foreground_task_everywhere:
     # When depending on this package from a real application you should use:
     #   foreground_task_everywhere: ^x.y.z

@@ -5,8 +5,8 @@ import 'dart:isolate';
 import 'dart:ui';
 
 import 'package:flutter/services.dart';
-import 'package:flutter_foreground_task/flutter_foreground_task.dart';
-import 'package:flutter_foreground_task/flutter_foreground_task_platform_interface.dart';
+import 'core/flutter_foreground_task.dart';
+import 'core/flutter_foreground_task_platform_interface.dart';
 
 import 'native_bridge.dart';
 import 'protocol.dart';
@@ -22,8 +22,7 @@ void taskIsolateMain(List<Object?> args) {
   final RootIsolateToken? token = args[0] as RootIsolateToken?;
   final SendPort toMain = args[1] as SendPort;
   final Function callback = args[2] as Function;
-  final Map<String, dynamic> action =
-      Map<String, dynamic>.from(args[3] as Map);
+  final Map<String, dynamic> action = Map<String, dynamic>.from(args[3] as Map);
   final TaskStarter starter = TaskStarter.values[args[4] as int];
 
   if (token != null) {
@@ -48,7 +47,7 @@ void taskIsolateMain(List<Object?> args) {
 /// `once` fires right after onStart, `repeat` waits one interval first.
 class TaskRuntime {
   TaskRuntime(this.toMain, Map<String, dynamic> action, this.starter)
-      : _action = action {
+    : _action = action {
     port.listen(_onMessage);
   }
 
@@ -107,7 +106,9 @@ class TaskRuntime {
     if (handler == null || destroyed) return;
     switch (message[kType]) {
       case kData:
-        _guard(() => handler.onReceiveData(_normalize(message[kValue]) ?? Object()));
+        _guard(
+          () => handler.onReceiveData(_normalize(message[kValue]) ?? Object()),
+        );
       case kButton:
         _guard(() => handler.onNotificationButtonPressed('${message[kValue]}'));
       case kPressed:
@@ -138,7 +139,10 @@ class TaskRuntime {
       try {
         return jsonDecode(jsonEncode(data is Set ? data.toList() : data));
       } catch (e, s) {
-        dev.log('onReceiveData error: $e\n$s', name: 'foreground_task_everywhere');
+        dev.log(
+          'onReceiveData error: $e\n$s',
+          name: 'foreground_task_everywhere',
+        );
       }
     }
     return data;
@@ -158,7 +162,7 @@ class TaskRuntime {
 /// are forwarded there.
 class TaskIsolatePlatform extends FlutterForegroundTaskPlatform {
   TaskIsolatePlatform(this.runtime, [NativeBridge? bridge])
-      : _bridge = bridge ?? MethodChannelNativeBridge();
+    : _bridge = bridge ?? MethodChannelNativeBridge();
 
   final TaskRuntime runtime;
   final NativeBridge _bridge;
@@ -199,13 +203,16 @@ class TaskIsolatePlatform extends FlutterForegroundTaskPlatform {
     String? notificationInitialRoute,
     Function? callback,
   }) async {
-    _send(kUpdate, encodeUpdate(
-      options: foregroundTaskOptions,
-      title: notificationTitle,
-      text: notificationText,
-      buttons: notificationButtons,
-      callback: callback,
-    ));
+    _send(
+      kUpdate,
+      encodeUpdate(
+        options: foregroundTaskOptions,
+        title: notificationTitle,
+        text: notificationText,
+        buttons: notificationButtons,
+        callback: callback,
+      ),
+    );
   }
 
   @override

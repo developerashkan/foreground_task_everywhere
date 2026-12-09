@@ -1,6 +1,6 @@
 name: foreground_task_everywhere
-description: flutter_foreground_task on Android, iOS, Windows, macOS and Linux. Keeps a TaskHandler running after the window is closed, with a tray / menu bar icon and launch at login.
-version: 0.1.0
+description: Foreground tasks on Android, iOS, Windows, macOS and Linux with the flutter_foreground_task API. Keeps a TaskHandler running in the background, with fixes for long-running and always-connected apps.
+version: 0.2.0-dev.1
 homepage: https://github.com/developerashkan/foreground_task_everywhere
 repository: https://github.com/developerashkan/foreground_task_everywhere
 issue_tracker: https://github.com/developerashkan/foreground_task_everywhere/issues
@@ -8,6 +8,8 @@ topics:
   - foreground-service
   - background
   - desktop
+  - android
+  - ios
   - tray
   - windows
   - linux
@@ -19,7 +21,9 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  flutter_foreground_task: ^11.0.3
+  plugin_platform_interface: ^2.1.8
+  shared_preferences: ^2.5.5
+  platform: ^3.1.6
 
 dev_dependencies:
   flutter_test:
@@ -28,8 +32,12 @@ dev_dependencies:
 
 flutter:
   plugin:
-    implements: flutter_foreground_task
     platforms:
+      android:
+        package: io.github.developerashkan.foreground_task_everywhere
+        pluginClass: FlutterForegroundTaskPlugin
+      ios:
+        pluginClass: ForegroundTaskEverywherePlugin
       windows:
         pluginClass: ForegroundTaskEverywherePluginCApi
         dartPluginClass: ForegroundTaskDesktop
