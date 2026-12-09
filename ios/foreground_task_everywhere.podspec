@@ -4,7 +4,7 @@
 #
 Pod::Spec.new do |s|
   s.name             = 'foreground_task_everywhere'
-  s.version          = '0.3.0-dev.1'
+  s.version          = '0.3.0'
   s.summary          = 'iOS support of foreground_task_everywhere.'
   s.description      = <<-DESC
 Runs a foreground_task_everywhere TaskHandler on iOS, with background app refresh.

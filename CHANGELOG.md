@@ -1,4 +1,4 @@
-## 0.3.0-dev.1
+## 0.3.0
 
 iOS and notification fixes of `flutter_foreground_task` 11.0.3.
 

@@ -1,6 +1,6 @@
 name: foreground_task_everywhere
-description: One foreground task API for Android, iOS, Windows, macOS and Linux. The flutter_foreground_task API, with its open Android bugs fixed and support for always-connected apps.
-version: 0.3.0-dev.1
+description: One foreground task API for Android, iOS, Windows, macOS and Linux. The flutter_foreground_task API, with its open Android, iOS and notification bugs fixed and support for always-connected apps.
+version: 0.3.0
 homepage: https://github.com/developerashkan/foreground_task_everywhere
 repository: https://github.com/developerashkan/foreground_task_everywhere
 issue_tracker: https://github.com/developerashkan/foreground_task_everywhere/issues

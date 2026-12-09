@@ -6,14 +6,16 @@
 
 | Android | iOS | Windows | macOS | Linux |
 |:---:|:---:|:---:|:---:|:---:|
-| ✅ foreground service | ✅ as far as iOS allows | ✅ tray app | ✅ menu bar app | ✅ panel indicator |
+| ✅ foreground service | ✅ background refresh, continued processing (iOS 26) | ✅ tray app | ✅ menu bar app | ✅ panel indicator |
 
 Every platform is tested in CI on every commit: Android 10, 14 and 15 emulators, the iOS simulator, and Windows, macOS (Apple silicon and Intel) and Linux.
 
 ## Why this package
 
 - **Cross-platform for real.** On desktop, closing the window hides it and the task keeps running; a tray icon (Windows), menu bar item (macOS) or panel indicator (Linux) takes the role of the notification, with its buttons in a menu; the app is kept out of Efficiency mode / App Nap; `autoRunOnBoot` becomes launch at login.
-- **Open bugs of `flutter_foreground_task` fixed.** 19 problems behind 31 issues, from the start/stop crash, the Android 15 time limit and Google Play rejections to iOS background refresh that never ran Dart code, each with a test on Android emulators or the iOS simulator. See the table below.
+- **Open bugs of `flutter_foreground_task` fixed.** 19 problems behind 31 issues, from the start/stop crash, the Android 15 time limit and Google Play rejections to iOS background refresh that never ran Dart code, `onDestroy` cut off on iOS and notification buttons that did nothing, each with a test on Android emulators or the iOS simulator. See the table below.
+- **iOS that really runs your code in the background.** Background refresh now runs `onRepeatEvent` (and starts the task again if iOS had ended the app), `onDestroy` gets time to finish, and on iOS 26 `startIOSContinuedProcessing` keeps working in the background with a progress banner, the closest iOS has to a foreground service.
+- **More from the notification.** A progress bar (`NotificationProgress`), sound that works, buttons that always arrive, and a notification you can hide and show while the service runs.
 - **Made for apps that must stay connected**, such as a watch, Bluetooth or sensor companion: the service survives the Android 15 `dataSync` limit, manufacturer battery killers can be handled, and there is a guide (see "Staying connected").
 - **Same API, one dependency.** Change the import and two lines of native setup; data saved with `saveData` is kept.
 
@@ -128,6 +130,21 @@ For an app that must stay connected for hours, such as a watch companion:
     await FlutterForegroundTask.startService(/* ... */);
   }
   ```
+
+- **Show progress instead of a static text**, and hide the notification when the user does not need it:
+
+  ```dart
+  FlutterForegroundTask.updateService(
+    notificationText: 'Syncing 40 of 100',
+    notificationProgress: const NotificationProgress(max: 100, progress: 40),
+  );
+  // NotificationProgress.indeterminate() while waiting, NotificationProgress.none() to remove it
+
+  await FlutterForegroundTask.setAndroidNotificationVisible(false); // runs on as a background service
+  await FlutterForegroundTask.setAndroidNotificationVisible(true); // foreground again; only while the app is on screen
+  ```
+
+  Hidden, Android treats the service like any background work and stops it soon after the app leaves the screen. Use it for "only while the app is open" modes, not to hide a long-running service.
 
 - **Why the task runs on the UI thread.** Since Flutter 3.29, Android runs every Flutter engine's Dart code on the app's main thread, and Flutter 3.47 offers no way to turn that off. A background isolate would not help a Bluetooth app: Flutter only delivers messages from plugins to the main isolate of an engine, so Bluetooth data would never reach it. Keep the task's work light and move heavy processing to `Isolate.run` ([#352](https://github.com/Dev-hwang/flutter_foreground_task/issues/352)).
 
@@ -257,23 +274,25 @@ Future<void> main() async {
 
 ## What each platform really does
 
-A foreground service is an Android concept. Desktop systems have no direct equivalent, so here is exactly what you get:
+A foreground service is an Android concept. iOS and the desktop systems have no direct equivalent, so here is exactly what you get:
 
-| | Android | Windows | macOS | Linux |
-|---|---|---|---|---|
-| Task keeps running when the UI is closed | ✅ | ✅ window is hidden | ✅ app is hidden (Cmd+H) | ✅ window is hidden¹ |
-| Persistent indicator | notification | tray icon + menu | menu bar item + menu | AppIndicator + menu |
-| Notification buttons | ✅ | ✅ menu items | ✅ menu items | ✅ menu items |
-| Notification press | ✅ | ✅ tray click | ✅ item click | ✅ "Open" item / middle click |
-| Protected from throttling | ✅ | ✅ Efficiency mode off | ✅ App Nap off | – (no such throttling) |
-| `allowWakeLock` | ✅ | ✅ `SetThreadExecutionState` | ✅ `NSProcessInfo` activity | ✅ `gtk_application_inhibit` |
-| `autoRunOnBoot` | restarts the service | launch at login (`HKCU\…\Run`) | launch at login (`SMAppService`, macOS 13+) | launch at login (XDG autostart) |
-| `wasLaunchedAtLogin` | – | ✅ | ❌ always `false` | ✅ |
-| Task restarted if it crashes (`allowAutoRestart`) | ✅ | ✅ up to 5 times | ✅ up to 5 times | ✅ up to 5 times |
-| Survives the app being quit or killed | partly | ❌ | ❌ | ❌ |
-| System toast notification | ✅ | ❌ (tooltip only) | ❌ (tooltip only) | ❌ (menu header only) |
+| | Android | iOS | Windows | macOS | Linux |
+|---|---|---|---|---|---|
+| Task keeps running when the UI is closed | ✅ | partly² | ✅ window is hidden | ✅ app is hidden (Cmd+H) | ✅ window is hidden¹ |
+| Persistent indicator | notification | notification; progress banner (iOS 26) | tray icon + menu | menu bar item + menu | AppIndicator + menu |
+| Notification buttons | ✅ | ✅ | ✅ menu items | ✅ menu items | ✅ menu items |
+| Notification press | ✅ | ✅ | ✅ tray click | ✅ item click | ✅ "Open" item / middle click |
+| Notification progress bar | ✅ | – | – | – | – |
+| Protected from throttling | ✅ | – | ✅ Efficiency mode off | ✅ App Nap off | – (no such throttling) |
+| `allowWakeLock` | ✅ | – | ✅ `SetThreadExecutionState` | ✅ `NSProcessInfo` activity | ✅ `gtk_application_inhibit` |
+| `autoRunOnBoot` | restarts the service | – | launch at login (`HKCU\…\Run`) | launch at login (`SMAppService`, macOS 13+) | launch at login (XDG autostart) |
+| `wasLaunchedAtLogin` | – | – | ✅ | ❌ always `false` | ✅ |
+| Task restarted if it crashes (`allowAutoRestart`) | ✅ | – | ✅ up to 5 times | ✅ up to 5 times | ✅ up to 5 times |
+| Survives the app being quit or killed | partly | started again by background refresh | ❌ | ❌ | ❌ |
+| System toast notification | ✅ | ✅ | ❌ (tooltip only) | ❌ (tooltip only) | ❌ (menu header only) |
 
 ¹ Only when the panel indicator is available (see Install).
+² iOS runs the task while the app is on screen and for a short time after. In the background, background refresh runs `onRepeatEvent` now and then (as iOS decides), and on iOS 26 `startIOSContinuedProcessing` keeps it running for work the user started.
 
 The task lives as long as your app's process. It is **not** a Windows service or a launchd daemon: if the user quits the app (the "Quit" menu item, Cmd+Q, Task Manager), the task stops. That keeps the model simple and matches what users expect from tray apps.
 
