@@ -82,7 +82,14 @@ class ForegroundServiceManager {
 		// Use startService instead of startForegroundService because the service
 		// is already running in the foreground and we only need to deliver the
 		// update command. This avoids the startForeground() contract requirement.
-		context.startService(nIntent)
+		try {
+			context.startService(nIntent)
+		} catch (e: IllegalStateException) {
+			// The notification is hidden (setAndroidNotificationVisible(false))
+			// and the app is in the background: Android no longer lets the app
+			// reach a background service, and will stop it soon.
+			throw ServiceNotStartedException()
+		}
 	}
 
 	/** Stop the foreground service. */

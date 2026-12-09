@@ -7,6 +7,7 @@ import 'foreground_task_options.dart';
 import 'notification_button.dart';
 import 'notification_icon.dart';
 import 'notification_options.dart';
+import 'notification_progress.dart';
 
 class ServiceStartOptions {
   const ServiceStartOptions({
@@ -20,6 +21,7 @@ class ServiceStartOptions {
     this.notificationIcon,
     this.notificationButtons,
     this.notificationInitialRoute,
+    this.notificationProgress,
     this.callback,
   });
 
@@ -33,6 +35,7 @@ class ServiceStartOptions {
   final NotificationIcon? notificationIcon;
   final List<NotificationButton>? notificationButtons;
   final String? notificationInitialRoute;
+  final NotificationProgress? notificationProgress;
   final Function? callback;
 
   Map<String, dynamic> toJson(Platform platform) {
@@ -45,6 +48,7 @@ class ServiceStartOptions {
       'icon': notificationIcon?.toJson(),
       'buttons': notificationButtons?.map((e) => e.toJson()).toList(),
       'initialRoute': notificationInitialRoute,
+      'progress': notificationProgress?.toJson(),
     };
 
     if (platform.isAndroid) {
@@ -71,6 +75,7 @@ class ServiceUpdateOptions {
     this.notificationIcon,
     this.notificationButtons,
     this.notificationInitialRoute,
+    this.notificationProgress,
     this.callback,
     this.serviceTypes,
   });
@@ -82,6 +87,7 @@ class ServiceUpdateOptions {
   final NotificationIcon? notificationIcon;
   final List<NotificationButton>? notificationButtons;
   final String? notificationInitialRoute;
+  final NotificationProgress? notificationProgress;
   final Function? callback;
 
   Map<String, dynamic> toJson(Platform platform) {
@@ -91,6 +97,7 @@ class ServiceUpdateOptions {
       'icon': notificationIcon?.toJson(),
       'buttons': notificationButtons?.map((e) => e.toJson()).toList(),
       'initialRoute': notificationInitialRoute,
+      'progress': notificationProgress?.toJson(),
       if (serviceTypes != null)
         'serviceTypes': serviceTypes!.map((e) => e.rawValue).toList(),
     };

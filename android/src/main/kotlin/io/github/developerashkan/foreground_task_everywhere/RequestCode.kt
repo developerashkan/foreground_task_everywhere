@@ -14,4 +14,7 @@ object RequestCode {
     const val SET_RESTART_SERVICE_ALARM = 300
     const val NOTIFICATION_PRESSED = 301
     const val NOTIFICATION_DISMISSED = 302
+
+    // + the button's position
+    const val NOTIFICATION_BUTTON_BASE = 1000
 }

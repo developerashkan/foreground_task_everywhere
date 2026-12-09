@@ -5,7 +5,7 @@ cd "$(dirname "$0")/../example"
 PKG=io.github.developerashkan.foreground_task_everywhere_example
 adb root >/dev/null 2>&1; sleep 2
 API=$(adb shell getprop ro.build.version.sdk | tr -d '\r')
-FILES="integration_test/plugin_integration_test.dart integration_test/android_fixes_test.dart integration_test/android_phase2_test.dart"
+FILES="integration_test/plugin_integration_test.dart integration_test/android_fixes_test.dart integration_test/android_phase2_test.dart integration_test/android_phase4_test.dart"
 if [ "$API" -ge 35 ]; then
   # Android 15 time limits: give dataSync 15 s instead of 6 h.
   adb shell device_config set_sync_disabled_for_tests persistent

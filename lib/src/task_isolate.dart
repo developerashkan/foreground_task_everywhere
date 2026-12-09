@@ -185,6 +185,7 @@ class TaskIsolatePlatform extends FlutterForegroundTaskPlatform {
     NotificationIcon? notificationIcon,
     List<NotificationButton>? notificationButtons,
     String? notificationInitialRoute,
+    NotificationProgress? notificationProgress,
     Function? callback,
   }) async {
     throw UnsupportedError('startService cannot be called from the task.');
@@ -201,6 +202,7 @@ class TaskIsolatePlatform extends FlutterForegroundTaskPlatform {
     NotificationIcon? notificationIcon,
     List<NotificationButton>? notificationButtons,
     String? notificationInitialRoute,
+    NotificationProgress? notificationProgress,
     Function? callback,
     List<ForegroundServiceTypes>? serviceTypes,
   }) async {

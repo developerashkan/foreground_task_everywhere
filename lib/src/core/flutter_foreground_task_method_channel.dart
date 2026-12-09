@@ -12,6 +12,7 @@ import 'flutter_foreground_task_platform_interface.dart';
 import 'models/foreground_service_types.dart';
 import 'models/foreground_task_options.dart';
 import 'models/notification_button.dart';
+import 'models/notification_progress.dart';
 import 'models/notification_icon.dart';
 import 'models/notification_options.dart';
 import 'models/notification_permission.dart';
@@ -47,6 +48,7 @@ class MethodChannelFlutterForegroundTask extends FlutterForegroundTaskPlatform {
     NotificationIcon? notificationIcon,
     List<NotificationButton>? notificationButtons,
     String? notificationInitialRoute,
+    NotificationProgress? notificationProgress,
     Function? callback,
   }) async {
     final Map<String, dynamic> optionsJson = ServiceStartOptions(
@@ -60,6 +62,7 @@ class MethodChannelFlutterForegroundTask extends FlutterForegroundTaskPlatform {
       notificationIcon: notificationIcon,
       notificationButtons: notificationButtons,
       notificationInitialRoute: notificationInitialRoute,
+      notificationProgress: notificationProgress,
       callback: callback,
     ).toJson(platform);
 
@@ -79,6 +82,7 @@ class MethodChannelFlutterForegroundTask extends FlutterForegroundTaskPlatform {
     NotificationIcon? notificationIcon,
     List<NotificationButton>? notificationButtons,
     String? notificationInitialRoute,
+    NotificationProgress? notificationProgress,
     Function? callback,
     List<ForegroundServiceTypes>? serviceTypes,
   }) async {
@@ -90,6 +94,7 @@ class MethodChannelFlutterForegroundTask extends FlutterForegroundTaskPlatform {
       notificationIcon: notificationIcon,
       notificationButtons: notificationButtons,
       notificationInitialRoute: notificationInitialRoute,
+      notificationProgress: notificationProgress,
       callback: callback,
     ).toJson(platform);
 
@@ -229,6 +234,43 @@ class MethodChannelFlutterForegroundTask extends FlutterForegroundTaskPlatform {
     if (platform.isAndroid) {
       return await mMDChannel
               .invokeMethod<bool>('openManufacturerBackgroundSettings') ??
+          false;
+    }
+    return false;
+  }
+
+  @override
+  Future<bool> setAndroidNotificationVisible(bool visible) async {
+    if (platform.isAndroid) {
+      return await mMDChannel.invokeMethod<bool>(
+              'setNotificationVisible', visible) ??
+          false;
+    }
+    return false;
+  }
+
+  @override
+  Future<bool> get isAndroidNotificationVisible async {
+    if (platform.isAndroid) {
+      return await mMDChannel.invokeMethod<bool>('isNotificationVisible') ??
+          false;
+    }
+    return false;
+  }
+
+  @override
+  Future<Map<String, dynamic>> debugAndroidNotificationInfo() async {
+    if (!platform.isAndroid) return {};
+    final Map<Object?, Object?>? info =
+        await mMDChannel.invokeMethod('debugNotificationInfo');
+    return info?.cast<String, dynamic>() ?? {};
+  }
+
+  @override
+  Future<bool> debugPressAndroidNotificationButton(String id) async {
+    if (platform.isAndroid) {
+      return await mMDChannel.invokeMethod<bool>(
+              'debugPressNotificationButton', id) ??
           false;
     }
     return false;

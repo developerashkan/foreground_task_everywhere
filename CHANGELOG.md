@@ -1,6 +1,11 @@
 ## 0.3.0-dev.1
 
-iOS fixes of `flutter_foreground_task` 11.0.3.
+iOS and notification fixes of `flutter_foreground_task` 11.0.3.
+
+* Android: notification buttons reach `onNotificationButtonPressed` reliably. The presses go to a receiver declared in the manifest, named explicitly, instead of an implicit broadcast to a receiver the service registered at run time, and each button's PendingIntent always carries its current id (#322, #313).
+* Android: `playSound: true` works. The channel is created with at least `IMPORTANCE_DEFAULT` (the default `LOW` never makes a sound); a warning is logged when an existing channel cannot be changed (#329).
+* New `NotificationProgress` for `startService` / `updateService(notificationProgress: ...)`: a progress bar in the Android notification, indeterminate or none (idea of upstream PR #394).
+* New `setAndroidNotificationVisible` / `isAndroidNotificationVisible`: hide the notification while the service runs (it becomes a background service tied to the app's life) and show it again (#306).
 
 * Background app refresh runs the task's `onRepeatEvent` once instead of only waiting 25 seconds, and starts the task again (`TaskStarter.system`) if iOS had ended the app while the service ran (#374).
 * When the app is ended, `onDestroy` gets up to 3 s with the main thread working, so its async work finishes; the app no longer uses up the 5 s iOS allows and gets killed with `0x8BADF00D` (#392, #399).

@@ -10,7 +10,8 @@ data class NotificationContent(
         val text: String,
         val icon: NotificationIcon?,
         val buttons: List<NotificationButton>,
-        val initialRoute: String?
+        val initialRoute: String?,
+        val progress: NotificationProgress? = null
 ) {
     companion object {
         fun getData(context: Context): NotificationContent {
@@ -38,12 +39,16 @@ data class NotificationContent(
 
             val initialRoute = prefs.getString(PrefsKey.NOTIFICATION_INITIAL_ROUTE, null)
 
+            val progress = prefs.getString(PrefsKey.NOTIFICATION_CONTENT_PROGRESS, null)
+                ?.let(NotificationProgress::fromJsonString)
+
             return NotificationContent(
                 title = title,
                 text = text,
                 icon = icon,
                 buttons = buttons,
-                initialRoute = initialRoute
+                initialRoute = initialRoute,
+                progress = progress
             )
         }
 
@@ -67,6 +72,8 @@ data class NotificationContent(
             }
 
             val initialRoute = map?.get(PrefsKey.NOTIFICATION_INITIAL_ROUTE) as? String
+            val progressJsonString = (map?.get(PrefsKey.NOTIFICATION_CONTENT_PROGRESS) as? Map<*, *>)
+                ?.let { JSONObject(it).toString() }
 
             with(prefs.edit()) {
                 putString(PrefsKey.NOTIFICATION_CONTENT_TITLE, title)
@@ -74,6 +81,7 @@ data class NotificationContent(
                 putString(PrefsKey.NOTIFICATION_CONTENT_ICON, iconJsonString)
                 putString(PrefsKey.NOTIFICATION_CONTENT_BUTTONS, buttonsJsonString)
                 putString(PrefsKey.NOTIFICATION_INITIAL_ROUTE, initialRoute)
+                putString(PrefsKey.NOTIFICATION_CONTENT_PROGRESS, progressJsonString)
                 commit()
             }
         }
@@ -98,6 +106,8 @@ data class NotificationContent(
             }
 
             val initialRoute = map?.get(PrefsKey.NOTIFICATION_INITIAL_ROUTE) as? String
+            val progressJsonString = (map?.get(PrefsKey.NOTIFICATION_CONTENT_PROGRESS) as? Map<*, *>)
+                ?.let { JSONObject(it).toString() }
 
             with(prefs.edit()) {
                 title?.let { putString(PrefsKey.NOTIFICATION_CONTENT_TITLE, it) }
@@ -105,6 +115,7 @@ data class NotificationContent(
                 iconJsonString?.let { putString(PrefsKey.NOTIFICATION_CONTENT_ICON, it) }
                 buttonsJsonString?.let { putString(PrefsKey.NOTIFICATION_CONTENT_BUTTONS, it) }
                 initialRoute?.let { putString(PrefsKey.NOTIFICATION_INITIAL_ROUTE, it) }
+                progressJsonString?.let { putString(PrefsKey.NOTIFICATION_CONTENT_PROGRESS, it) }
                 commit()
             }
         }

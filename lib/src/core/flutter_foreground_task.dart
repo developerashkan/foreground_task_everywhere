@@ -13,6 +13,7 @@ import 'errors/service_timeout_exception.dart';
 import 'models/foreground_service_types.dart';
 import 'models/foreground_task_options.dart';
 import 'models/notification_button.dart';
+import 'models/notification_progress.dart';
 import 'models/notification_icon.dart';
 import 'models/notification_options.dart';
 import 'models/notification_permission.dart';
@@ -33,6 +34,7 @@ export 'models/notification_icon.dart';
 export 'models/notification_options.dart';
 export 'models/notification_permission.dart';
 export 'models/notification_priority.dart';
+export 'models/notification_progress.dart';
 export 'models/notification_visibility.dart';
 export 'models/service_request_result.dart';
 export 'ui/with_foreground_task.dart';
@@ -104,6 +106,7 @@ class FlutterForegroundTask {
     NotificationIcon? notificationIcon,
     List<NotificationButton>? notificationButtons,
     String? notificationInitialRoute,
+    NotificationProgress? notificationProgress,
     Function? callback,
   }) async {
     try {
@@ -126,6 +129,7 @@ class FlutterForegroundTask {
         notificationIcon: notificationIcon,
         notificationButtons: notificationButtons,
         notificationInitialRoute: notificationInitialRoute,
+        notificationProgress: notificationProgress,
         callback: callback,
       );
 
@@ -162,6 +166,7 @@ class FlutterForegroundTask {
     NotificationIcon? notificationIcon,
     List<NotificationButton>? notificationButtons,
     String? notificationInitialRoute,
+    NotificationProgress? notificationProgress,
     Function? callback,
 
     /// Android: switches the running service to these types without
@@ -181,6 +186,7 @@ class FlutterForegroundTask {
         notificationIcon: notificationIcon,
         notificationButtons: notificationButtons,
         notificationInitialRoute: notificationInitialRoute,
+        notificationProgress: notificationProgress,
         callback: callback,
         serviceTypes: serviceTypes,
       );
@@ -398,6 +404,34 @@ class FlutterForegroundTask {
   /// not open. Explain to the user what to switch on before calling it.
   static Future<bool> openManufacturerBackgroundSettings() =>
       _platform.openManufacturerBackgroundSettings();
+
+  /// Android: hides or shows the service's notification while it runs.
+  ///
+  /// Hidden, the service is no longer a foreground service: it keeps
+  /// running as an ordinary background service, which lives about as long
+  /// as the app (Android stops it soon after the app leaves the screen). Shown
+  /// again, it is a foreground service again; Android only allows that while
+  /// the app is on screen, so this returns false otherwise. Returns whether
+  /// the notification is now as asked. `restartService` and a restart by
+  /// Android show it again. Other platforms: false.
+  static Future<bool> setAndroidNotificationVisible(bool visible) =>
+      _platform.setAndroidNotificationVisible(visible);
+
+  /// Android: whether the service runs with its notification (in the
+  /// foreground). False when it does not run, or on other platforms.
+  static Future<bool> get isAndroidNotificationVisible =>
+      _platform.isAndroidNotificationVisible;
+
+  /// Android, for tests: the state of the service's notification and channel.
+  @visibleForTesting
+  static Future<Map<String, dynamic>> debugAndroidNotificationInfo() =>
+      _platform.debugAndroidNotificationInfo();
+
+  /// Android, for tests: sends the PendingIntent of the notification button
+  /// [id] the way the system does when the user taps it.
+  @visibleForTesting
+  static Future<bool> debugPressAndroidNotificationButton(String id) =>
+      _platform.debugPressAndroidNotificationButton(id);
 
   /// iOS: turns the background app refresh of this package on or off.
   ///

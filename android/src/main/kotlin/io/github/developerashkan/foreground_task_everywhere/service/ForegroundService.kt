@@ -76,7 +76,72 @@ class ForegroundService : Service() {
                 task?.invokeMethod(ACTION_RECEIVE_DATA, data)
             }
         }
+
+        private var instance: ForegroundService? = null
+
+        /** From [NotificationActionReceiver]: a button press or a dismissal. */
+        fun handleNotificationAction(action: String, data: String?) {
+            if (action != ACTION_NOTIFICATION_BUTTON_PRESSED &&
+                action != ACTION_NOTIFICATION_DISMISSED) return
+            if (!isRunningServiceState.value) return
+            task?.invokeMethod(action, data)
+        }
+
+        /** setAndroidNotificationVisible on the Dart side (upstream #306). */
+        fun setNotificationVisible(visible: Boolean): Boolean =
+            instance?.setNotificationVisibleInternal(visible) ?: false
+
+        val isNotificationVisible: Boolean
+            get() = isRunningServiceState.value && instance?.isForeground == true
+
+        /** For tests: the notification and channel as Android has them. */
+        fun debugNotificationInfo(context: Context): Map<String, Any?> {
+            val service = instance
+            val info = mutableMapOf<String, Any?>(
+                "running" to isRunningServiceState.value,
+                "visible" to isNotificationVisible
+            )
+            if (service == null) return info
+            val notification = service.lastNotification
+            if (notification != null) {
+                info["progressMax"] = notification.extras.getInt(Notification.EXTRA_PROGRESS_MAX, 0)
+                info["progress"] = notification.extras.getInt(Notification.EXTRA_PROGRESS, 0)
+                info["indeterminate"] =
+                    notification.extras.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE, false)
+                info["buttons"] = notification.actions?.size ?: 0
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val nm = context.getSystemService(NotificationManager::class.java)
+                val channel = nm.getNotificationChannel(service.notificationOptions.channelId)
+                info["channelImportance"] = channel?.importance
+                info["channelSound"] = channel?.sound != null
+            }
+            return info
+        }
+
+        /** For tests: sends the PendingIntent of button [id], as a tap does. */
+        fun debugPressNotificationButton(id: String): Boolean {
+            val service = instance ?: return false
+            val notification = service.lastNotification ?: return false
+            val index = service.notificationContent.buttons.indexOfFirst { it.id == id }
+            val actions = notification.actions ?: return false
+            if (index < 0 || index >= actions.size) return false
+            return try {
+                actions[index].actionIntent.send()
+                true
+            } catch (e: Exception) {
+                Log.e(TAG, e.message, e)
+                false
+            }
+        }
     }
+
+    // The last notification built, for the debug helpers above.
+    private var lastNotification: Notification? = null
+
+    // Hidden with setAndroidNotificationVisible(false): the service runs as a
+    // background service until it is shown again.
+    private var notificationHidden: Boolean = false
 
     private lateinit var foregroundServiceStatus: ForegroundServiceStatus
     private lateinit var foregroundServiceTypes: ForegroundServiceTypes
@@ -100,32 +165,9 @@ class ForegroundService : Service() {
 
     private var isTimeout: Boolean = false
 
-    // A broadcast receiver that handles intents that occur in the foreground service.
-    private var broadcastReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent?) {
-            if (intent == null) return
-
-            try {
-                // This intent has not sent from the current package.
-                val iPackageName = intent.`package`
-                val cPackageName = packageName
-                if (iPackageName != cPackageName) {
-                    Log.d(TAG, "This intent has not sent from the current package. ($iPackageName != $cPackageName)")
-                    return
-                }
-
-                val action = intent.action ?: return
-                val data = intent.getStringExtra(INTENT_DATA_NAME)
-                task?.invokeMethod(action, data)
-            } catch (e: Exception) {
-                Log.e(TAG, e.message, e)
-            }
-        }
-    }
-
     override fun onCreate() {
         super.onCreate()
-        registerBroadcastReceiver()
+        instance = this
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -222,7 +264,7 @@ class ForegroundService : Service() {
         val isTimeout = this.isTimeout
         destroyForegroundTask(isTimeout)
         stopForegroundService()
-        unregisterBroadcastReceiver()
+        if (instance === this) instance = null
 
         var isCorrectlyStopped = false
         if (::foregroundServiceStatus.isInitialized) {
@@ -232,7 +274,10 @@ class ForegroundService : Service() {
         // Safely handle auto-restart by checking if options are initialized.
         if (::foregroundTaskOptions.isInitialized) {
             val allowAutoRestart = foregroundTaskOptions.allowAutoRestart
-            if (allowAutoRestart && !isCorrectlyStopped && !ForegroundServiceUtils.isSetStopWithTaskFlag(this)) {
+            // A hidden notification ties the service to the app's life (#306):
+            // Android stopping it then is expected, not something to undo.
+            if (allowAutoRestart && !isCorrectlyStopped && !notificationHidden &&
+                !ForegroundServiceUtils.isSetStopWithTaskFlag(this)) {
                 Log.e(TAG, "The service will be restarted after 5 seconds because it wasn't properly stopped.")
                 RestartReceiver.setRestartAlarm(this, 5000)
             }
@@ -310,23 +355,6 @@ class ForegroundService : Service() {
         notificationContent = NotificationContent.getData(applicationContext)
     }
 
-    private fun registerBroadcastReceiver() {
-        val intentFilter = IntentFilter().apply {
-            addAction(ACTION_NOTIFICATION_BUTTON_PRESSED)
-            addAction(ACTION_NOTIFICATION_PRESSED)
-            addAction(ACTION_NOTIFICATION_DISMISSED)
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            registerReceiver(broadcastReceiver, intentFilter, Context.RECEIVER_NOT_EXPORTED)
-        } else {
-            registerReceiver(broadcastReceiver, intentFilter)
-        }
-    }
-
-    private fun unregisterBroadcastReceiver() {
-        unregisterReceiver(broadcastReceiver)
-    }
-
     @SuppressLint("WrongConstant", "SuspiciousIndentation")
     private fun startForegroundService() {
         RestartReceiver.cancelRestartAlarm(this)
@@ -339,6 +367,7 @@ class ForegroundService : Service() {
         val notification = createNotification()
         startForegroundWithAllowedTypes(serviceId, notification)
         isForeground = true
+        notificationHidden = false
 
         releaseLockMode()
         acquireLockMode()
@@ -406,10 +435,21 @@ class ForegroundService : Service() {
         val channelId = notificationOptions.channelId
         val channelName = notificationOptions.channelName
         val channelDesc = notificationOptions.channelDescription
-        val channelImportance = notificationOptions.channelImportance
+        var channelImportance = notificationOptions.channelImportance
+        // A channel below IMPORTANCE_DEFAULT never makes a sound, and the
+        // default is LOW, so playSound: true did nothing (upstream #329).
+        if (notificationOptions.playSound && channelImportance < NotificationManager.IMPORTANCE_DEFAULT) {
+            channelImportance = NotificationManager.IMPORTANCE_DEFAULT
+        }
 
         val nm = getSystemService(NotificationManager::class.java)
-        if (nm.getNotificationChannel(channelId) == null) {
+        val existing = nm.getNotificationChannel(channelId)
+        if (existing != null && notificationOptions.playSound &&
+            (existing.importance < NotificationManager.IMPORTANCE_DEFAULT || existing.sound == null)) {
+            Log.w(TAG, "Channel '$channelId' was created without sound, and Android does not let " +
+                "an app change that. Use a new channelId for playSound to take effect.")
+        }
+        if (existing == null) {
             val channel = NotificationChannel(channelId, channelName, channelImportance).apply {
                 if (channelDesc != null) {
                     description = channelDesc
@@ -434,24 +474,8 @@ class ForegroundService : Service() {
         val contentIntent = getContentIntent()
         val deleteIntent = getDeleteIntent()
 
-        // notification actions
-        var needsRebuildButtons = false
-        val prevButtons = prevNotificationContent?.buttons
         val currButtons = notificationContent.buttons
-        if (prevButtons != null) {
-            if (prevButtons.size != currButtons.size) {
-                needsRebuildButtons = true
-            } else {
-                for (i in currButtons.indices) {
-                    if (prevButtons[i] != currButtons[i]) {
-                        needsRebuildButtons = true
-                        break
-                    }
-                }
-            }
-        } else {
-            needsRebuildButtons = true
-        }
+        val progress = notificationContent.progress?.takeIf { it.isShown }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val builder = Notification.Builder(this, notificationOptions.channelId)
@@ -474,12 +498,16 @@ class ForegroundService : Service() {
                 builder.setDeleteIntent(deleteIntent)
             }
 
-            val actions = buildNotificationActions(currButtons, needsRebuildButtons)
+            if (progress != null) {
+                builder.setProgress(progress.max, progress.progress, progress.indeterminate)
+            }
+
+            val actions = buildNotificationActions(currButtons)
             for (action in actions) {
                 builder.addAction(action)
             }
 
-            return builder.build()
+            return builder.build().also { lastNotification = it }
         } else {
             val builder = NotificationCompat.Builder(this, notificationOptions.channelId)
             builder.setOngoing(true)
@@ -499,19 +527,30 @@ class ForegroundService : Service() {
             }
             if (!notificationOptions.playSound) {
                 builder.setSound(null)
+            } else {
+                builder.setDefaults(NotificationCompat.DEFAULT_SOUND)
             }
             builder.priority = notificationOptions.priority
+            if (progress != null) {
+                builder.setProgress(progress.max, progress.progress, progress.indeterminate)
+            }
 
-            val actions = buildNotificationCompatActions(currButtons, needsRebuildButtons)
+            val actions = buildNotificationCompatActions(currButtons)
             for (action in actions) {
                 builder.addAction(action)
             }
 
-            return builder.build()
+            return builder.build().also { lastNotification = it }
         }
     }
 
     private fun updateNotification() {
+        // Hidden with setAndroidNotificationVisible(false): posting it would
+        // show a notification while the service is not in the foreground.
+        if (notificationHidden) {
+            createNotification()
+            return
+        }
         val serviceId = notificationOptions.serviceId
         val notification = createNotification()
         val nm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
@@ -653,10 +692,56 @@ class ForegroundService : Service() {
         return PendingIntent.getActivity(this, RequestCode.NOTIFICATION_PRESSED, intent, flags)
     }
 
-    private fun getDeleteIntent(): PendingIntent {
-        val intent = Intent(ACTION_NOTIFICATION_DISMISSED).apply {
-            setPackage(packageName)
+    /** An explicit intent to [NotificationActionReceiver]. */
+    private fun actionIntent(action: String, data: String?): Intent =
+        Intent(this, NotificationActionReceiver::class.java).apply {
+            this.action = action
+            if (data != null) putExtra(NotificationActionReceiver.EXTRA_DATA, data)
         }
+
+    // FLAG_UPDATE_CURRENT: the PendingIntent always carries the current
+    // button's id, even when a button at the same position changed.
+    private fun buttonPendingIntent(index: Int, id: String): PendingIntent =
+        PendingIntent.getBroadcast(
+            this,
+            RequestCode.NOTIFICATION_BUTTON_BASE + index,
+            actionIntent(ACTION_NOTIFICATION_BUTTON_PRESSED, id),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+    private fun setNotificationVisibleInternal(visible: Boolean): Boolean {
+        if (!isRunningServiceState.value) return false
+        if (!visible) {
+            if (isForeground) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                    stopForeground(STOP_FOREGROUND_REMOVE)
+                } else {
+                    @Suppress("DEPRECATION")
+                    stopForeground(true)
+                }
+                isForeground = false
+            }
+            notificationHidden = true
+            return true
+        }
+        if (isForeground) return true
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                createNotificationChannel()
+            }
+            startForegroundWithAllowedTypes(notificationOptions.serviceId, createNotification())
+            isForeground = true
+            notificationHidden = false
+            true
+        } catch (e: Exception) {
+            // ForegroundServiceStartNotAllowedException: the app is not on screen.
+            Log.w(TAG, "Could not show the notification again: ${e.message}")
+            false
+        }
+    }
+
+    private fun getDeleteIntent(): PendingIntent {
+        val intent = actionIntent(ACTION_NOTIFICATION_DISMISSED, null)
 
         var flags = PendingIntent.FLAG_UPDATE_CURRENT
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -686,23 +771,13 @@ class ForegroundService : Service() {
     }
 
     private fun buildNotificationActions(
-        buttons: List<NotificationButton>,
-        needsRebuild: Boolean = false
+        buttons: List<NotificationButton>
     ): List<Notification.Action> {
         val actions = mutableListOf<Notification.Action>()
         for (i in buttons.indices) {
-            val intent = Intent(ACTION_NOTIFICATION_BUTTON_PRESSED).apply {
-                setPackage(packageName)
-                putExtra(INTENT_DATA_NAME, buttons[i].id)
-            }
-            var flags = PendingIntent.FLAG_IMMUTABLE
-            if (needsRebuild) {
-                flags = flags or PendingIntent.FLAG_CANCEL_CURRENT
-            }
             val textColor = buttons[i].textColorRgb?.let(::getRgbColor)
             val text = getTextSpan(buttons[i].text, textColor)
-            val pendingIntent =
-                PendingIntent.getBroadcast(this, i + 1, intent, flags)
+            val pendingIntent = buttonPendingIntent(i, buttons[i].id)
             val action = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                 Notification.Action.Builder(null, text, pendingIntent).build()
             } else {
@@ -715,23 +790,13 @@ class ForegroundService : Service() {
     }
 
     private fun buildNotificationCompatActions(
-        buttons: List<NotificationButton>,
-        needsRebuild: Boolean = false
+        buttons: List<NotificationButton>
     ): List<NotificationCompat.Action> {
         val actions = mutableListOf<NotificationCompat.Action>()
         for (i in buttons.indices) {
-            val intent = Intent(ACTION_NOTIFICATION_BUTTON_PRESSED).apply {
-                setPackage(packageName)
-                putExtra(INTENT_DATA_NAME, buttons[i].id)
-            }
-            var flags = PendingIntent.FLAG_IMMUTABLE
-            if (needsRebuild) {
-                flags = flags or PendingIntent.FLAG_CANCEL_CURRENT
-            }
             val textColor = buttons[i].textColorRgb?.let(::getRgbColor)
             val text = getTextSpan(buttons[i].text, textColor)
-            val pendingIntent =
-                PendingIntent.getBroadcast(this, i + 1, intent, flags)
+            val pendingIntent = buttonPendingIntent(i, buttons[i].id)
             val action = NotificationCompat.Action.Builder(0, text, pendingIntent).build()
             actions.add(action)
         }

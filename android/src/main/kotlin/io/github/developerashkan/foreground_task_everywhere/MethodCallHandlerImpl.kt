@@ -6,6 +6,7 @@ import android.content.Intent
 
 import io.github.developerashkan.foreground_task_everywhere.errors.ActivityNotAttachedException
 import io.github.developerashkan.foreground_task_everywhere.models.NotificationPermission
+import io.github.developerashkan.foreground_task_everywhere.service.ForegroundService
 import io.github.developerashkan.foreground_task_everywhere.service.NotificationPermissionCallback
 import io.github.developerashkan.foreground_task_everywhere.service.ServiceProvider
 import io.github.developerashkan.foreground_task_everywhere.utils.ErrorHandleUtils
@@ -123,6 +124,18 @@ class MethodCallHandlerImpl(private val context: Context, private val provider: 
 
                 "openManufacturerBackgroundSettings" ->
                     result.success(ManufacturerSettings.open(context, activity))
+
+                "setNotificationVisible" ->
+                    result.success(ForegroundService.setNotificationVisible(args as? Boolean ?: true))
+
+                "isNotificationVisible" ->
+                    result.success(ForegroundService.isNotificationVisible)
+
+                "debugNotificationInfo" ->
+                    result.success(ForegroundService.debugNotificationInfo(context))
+
+                "debugPressNotificationButton" ->
+                    result.success(ForegroundService.debugPressNotificationButton(args as? String ?: ""))
 
                 "isIgnoringBatteryOptimizations" ->
                     result.success(PluginUtils.isIgnoringBatteryOptimizations(context))

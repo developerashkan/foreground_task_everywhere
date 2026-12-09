@@ -35,5 +35,8 @@
             android:name=".service.RestartReceiver"
             android:enabled="true"
             android:exported="false" />
+        <receiver
+            android:name=".service.NotificationActionReceiver"
+            android:exported="false" />
     </application>
 </manifest>

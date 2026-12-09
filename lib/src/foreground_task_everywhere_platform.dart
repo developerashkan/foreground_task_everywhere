@@ -109,6 +109,7 @@ class ForegroundTaskDesktop extends FlutterForegroundTaskPlatform
     NotificationIcon? notificationIcon,
     List<NotificationButton>? notificationButtons,
     String? notificationInitialRoute,
+    NotificationProgress? notificationProgress,
     Function? callback,
   }) async {
     if (_running) throw ServiceAlreadyStartedException();
@@ -146,6 +147,7 @@ class ForegroundTaskDesktop extends FlutterForegroundTaskPlatform
     NotificationIcon? notificationIcon,
     List<NotificationButton>? notificationButtons,
     String? notificationInitialRoute,
+    NotificationProgress? notificationProgress,
     Function? callback,
     List<ForegroundServiceTypes>? serviceTypes,
   }) => _applyUpdate(
