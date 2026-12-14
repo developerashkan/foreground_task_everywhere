@@ -124,7 +124,10 @@ void main() {
       expect(state['progress'], 40, reason: '$state');
       expect(state['notifications'], greaterThanOrEqualTo(1), reason: '$state');
       expect(state['lastNotificationTitle'], 'Syncing', reason: '$state');
-      expect('${state['tooltip']}', 'Syncing (40%)\nnative', reason: '$state');
+      // The task sets its own text on each repeat event, so only the first
+      // line (title and percentage) is fixed here.
+      expect('${state['tooltip']}', startsWith('Syncing (40%)\n'),
+          reason: '$state');
 
       await FlutterForegroundTask.updateService(
         notificationProgress: const NotificationProgress.indeterminate(),
