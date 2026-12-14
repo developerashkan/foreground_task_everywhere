@@ -8,7 +8,7 @@
 |:---:|:---:|:---:|:---:|:---:|
 | ✅ foreground service | ✅ background refresh, continued processing (iOS 26) | ✅ tray app | ✅ menu bar app | ✅ panel indicator |
 
-Every platform is tested in CI on every commit: Android 10, 14, 15 and 16 emulators, the iOS simulator, and Windows, macOS (Apple silicon and Intel) and Linux.
+Every platform is tested in CI on every commit: Android 10, 14, 15, 16 and 17 emulators, the iOS simulator, and Windows, macOS (Apple silicon and Intel) and Linux.
 
 ## Why this package
 
@@ -27,7 +27,7 @@ The Dart API and the Android and iOS code started from `flutter_foreground_task`
 
 ## Fixed compared to flutter_foreground_task
 
-Bugs of `flutter_foreground_task` 11.0.3 that are fixed in this package. Found another one? [Open an issue](https://github.com/developerashkan/foreground_task_everywhere/issues). Each one has a test that runs in CI, on Android emulators (Android 10, 14, 15 and 16) or the iOS simulator.
+Bugs of `flutter_foreground_task` 11.0.3 that are fixed in this package. Found another one? [Open an issue](https://github.com/developerashkan/foreground_task_everywhere/issues). Each one has a test that runs in CI, on Android emulators (Android 10, 14, 15, 16 and 17) or the iOS simulator.
 
 | Upstream issue | What happened | What changed |
 |---|---|---|
@@ -314,7 +314,7 @@ The task lives as long as your app's process. It is **not** a Windows service or
 
 ## Status
 
-- **Android:** every fix above has an integration test that runs in CI on Android 10 (API 29), 14 (API 34), 15 (API 35) and 16 (API 36) emulators; Android 15 runs with a shortened `dataSync` time limit to test the timeout.
+- **Android:** every fix above has an integration test that runs in CI on Android 10 (API 29), 14 (API 34), 15 (API 35), 16 (API 36) and 17 (API 37, with the app targeting 37) emulators; Android 15 runs with a shortened `dataSync` time limit to test the timeout.
 - **iOS:** the integration test and the iOS fixes above pass in CI on the iOS simulator (refresh and app termination are simulated there, since the simulator cannot be made to run a real background refresh on demand). Continued processing is compiled with the iOS 26 SDK; it was not tried on a real device.
 - **Windows:** tested on Windows Server 2022 with the integration test and the example app (debug and release), and in CI on `windows-latest`.
 - **macOS:** the integration test passes in CI on `macos-latest` (Apple silicon) and `macos-15-intel`.

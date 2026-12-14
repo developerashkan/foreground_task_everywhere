@@ -4,6 +4,7 @@
 * Desktop: `notificationProgress` is shown on the taskbar button (Windows) or the Dock icon (macOS), and as a percentage in the tray / menu bar tooltip and menu (all three).
 * Android 16: `notificationProgress` uses the progress-centric `Notification.ProgressStyle`. The plugin compiles against SDK 36.
 * Android: `launchApp()` returns `Future<bool>`. When Android 10+ does not let the app open itself from the background, a "tap to open" notification is shown instead of nothing (#301).
+* Android 17: tested in CI on an Android 17 emulator with the app targeting API 37. `launchApp()` uses `MODE_BACKGROUND_ACTIVITY_START_ALLOW_IF_VISIBLE` on Android 16+, as Android 17 asks.
 * Android: `wakeUpScreen()` holds its wake lock for 3 s instead of releasing it at once (#317).
 * `sendDataToMain` returns whether anything listens (idea of upstream PR #403).
 * Windows: the tray tooltip showed a literal `\n` between the title and the text; it is a line break now.

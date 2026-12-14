@@ -91,10 +91,17 @@ jobs:
       fail-fast: false
       matrix:
         # 29: before the foreground service type rules; 34: with them;
-        # 35: with the dataSync time limit; 36: Android 16 (ProgressStyle).
-        api-level: [29, 34, 35, 36]
+        # 35: with the dataSync time limit; 36: Android 16 (ProgressStyle);
+        # 37.0: Android 17, with the example app targeting 37 so the rules
+        # for apps that target Android 17 apply too.
+        api-level: [29, 34, 35, 36, '37.0']
+        include:
+          - api-level: '37.0'
+            target-sdk: '37'
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    env:
+      FTE_TARGET_SDK: ${{ matrix.target-sdk }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4

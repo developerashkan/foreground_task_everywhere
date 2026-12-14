@@ -6,7 +6,14 @@ plugins {
 
 android {
     namespace = "io.github.developerashkan.foreground_task_everywhere_example"
-    compileSdk = flutter.compileSdkVersion
+    // CI builds with FTE_TARGET_SDK=37 to run the tests as an app that
+    // targets Android 17 (its stricter rules apply only to such apps).
+    val fteTargetSdk = System.getenv("FTE_TARGET_SDK")?.toIntOrNull()
+    if (fteTargetSdk != null) {
+        compileSdkVersion("android-$fteTargetSdk.0")
+    } else {
+        compileSdk = flutter.compileSdkVersion
+    }
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -20,7 +27,7 @@ android {
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
-        targetSdk = flutter.targetSdkVersion
+        targetSdk = fteTargetSdk ?: flutter.targetSdkVersion
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
         // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
         // You can force using the value of versionCode by specifying the `-P force-version-code-ignoring-abi=true`

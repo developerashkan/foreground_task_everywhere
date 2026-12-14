@@ -76,9 +76,16 @@ class PluginUtils {
                 isAppOnForeground(context) || canDrawOverlays(context)
             try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    // Android 16 deprecates ..._ALLOWED and Android 17 asks apps
+                    // to move to ..._ALLOW_IF_VISIBLE.
+                    val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
+                        ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_IF_VISIBLE
+                    } else {
+                        @Suppress("DEPRECATION")
+                        ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
+                    }
                     val options = ActivityOptions.makeBasic().apply {
-                        pendingIntentBackgroundActivityStartMode =
-                                ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
+                        pendingIntentBackgroundActivityStartMode = mode
                     }
                     context.startActivity(launchIntent, options.toBundle())
                 } else {
