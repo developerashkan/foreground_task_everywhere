@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:isolate';
+import 'dart:ui' show IsolateNameServer;
 
 import 'package:foreground_task_everywhere/foreground_task_everywhere_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -128,6 +129,9 @@ class FakeBridge implements NativeBridge {
 
   @override
   Future<void> quitApp() async => calls.add('quit');
+
+  @override
+  Future<Map<String, dynamic>> debugState() async => {};
 
   @override
   Future<bool> wasLaunchedAtLogin() async => false;
@@ -432,5 +436,72 @@ void main() {
     final Map desktop = bridge.indicatorArgs.single['desktop'] as Map;
     expect(desktop['quitMenuLabel'], 'Exit');
     expect(desktop['hideWindowOnClose'], isFalse);
+  });
+
+  test('progress reaches the native side, and none() removes it', () async {
+    initService(ForegroundTaskEventAction.nothing());
+    await FlutterForegroundTask.startService(
+      notificationTitle: 't',
+      notificationText: 't',
+      notificationProgress: const NotificationProgress(max: 10, progress: 4),
+    );
+    expect(bridge.indicatorArgs.last['progress'],
+        {'max': 10, 'progress': 4, 'indeterminate': false});
+
+    await FlutterForegroundTask.updateService(notificationText: 'x');
+    expect(bridge.indicatorArgs.last['progress'],
+        {'max': 10, 'progress': 4, 'indeterminate': false},
+        reason: 'an update without progress keeps it');
+
+    await FlutterForegroundTask.updateService(
+        notificationProgress: const NotificationProgress.indeterminate());
+    expect((bridge.indicatorArgs.last['progress'] as Map)['indeterminate'], isTrue);
+
+    await FlutterForegroundTask.updateService(
+        notificationProgress: const NotificationProgress.none());
+    expect(bridge.indicatorArgs.last['progress'], isNull);
+  });
+
+  test('system notification: on start and when the text changes, only when '
+      'turned on', () async {
+    initService(ForegroundTaskEventAction.nothing());
+    await FlutterForegroundTask.startService(
+      notificationTitle: 't',
+      notificationText: 'a',
+    );
+    expect(bridge.indicatorArgs.last['postNotification'], isFalse);
+    await FlutterForegroundTask.stopService();
+
+    await ForegroundTaskDesktop.configure(
+      const DesktopTaskOptions(showSystemNotification: true),
+    );
+    addTearDown(
+      () => ForegroundTaskDesktop.configure(const DesktopTaskOptions()),
+    );
+    await FlutterForegroundTask.startService(
+      notificationTitle: 't',
+      notificationText: 'a',
+    );
+    expect(bridge.indicatorArgs.last['postNotification'], isTrue);
+
+    await FlutterForegroundTask.updateService(
+        notificationProgress: const NotificationProgress(max: 2, progress: 1));
+    expect(bridge.indicatorArgs.last['postNotification'], isFalse,
+        reason: 'progress alone does not post again');
+
+    await FlutterForegroundTask.updateService(notificationText: 'b');
+    expect(bridge.indicatorArgs.last['postNotification'], isTrue);
+  });
+
+  test('sendDataToMain tells whether anyone listens (PR #403)', () async {
+    // Nobody needs the data itself; received is closed in tearDown.
+    FlutterForegroundTask.removeTaskDataCallback(received.add);
+    expect(FlutterForegroundTask.sendDataToMain('x'), isTrue);
+    // What a closed UI leaves: no port under the name.
+    IsolateNameServer.removePortNameMapping(
+        'foreground_task_everywhere/isolateComPort');
+    expect(FlutterForegroundTask.sendDataToMain('y'), isFalse);
+    FlutterForegroundTask.initCommunicationPort();
+    expect(FlutterForegroundTask.sendDataToMain('z'), isTrue);
   });
 }

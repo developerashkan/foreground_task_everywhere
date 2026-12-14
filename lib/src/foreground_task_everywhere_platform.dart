@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:developer' as dev;
 import 'dart:isolate';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart';
 import 'core/flutter_foreground_task.dart';
 import 'core/flutter_foreground_task_platform_interface.dart';
@@ -68,6 +69,7 @@ class ForegroundTaskDesktop extends FlutterForegroundTaskPlatform
   String _title = '';
   String _text = '';
   List<Map<String, String>> _buttons = const [];
+  Map<String, dynamic>? _progress;
   Map<String, dynamic> _action = const {'taskEventType': 1};
   bool _keepAwake = true;
   bool _launchAtLogin = false;
@@ -80,10 +82,14 @@ class ForegroundTaskDesktop extends FlutterForegroundTaskPlatform
   /// For tests: whether a task isolate is alive.
   bool get hasTask => _task != null;
 
-  Map<String, dynamic> _indicatorArgs() => {
+  Map<String, dynamic> _indicatorArgs({bool postNotification = false}) => {
     'title': _title,
     'text': _text,
     'buttons': _buttons,
+    // null: no progress bar.
+    'progress': _progress,
+    'postNotification':
+        postNotification && _desktopOptions.showSystemNotification,
     'keepAwake': _keepAwake,
     'launchAtLogin': _launchAtLogin,
     'desktop': _desktopOptions.toJson(),
@@ -117,6 +123,7 @@ class ForegroundTaskDesktop extends FlutterForegroundTaskPlatform
     _title = notificationTitle;
     _text = notificationText;
     _buttons = _encodeButtons(notificationButtons);
+    _progress = _encodeProgress(notificationProgress?.toJson());
     _action = foregroundTaskOptions.eventAction.toJson();
     _keepAwake = foregroundTaskOptions.allowWakeLock;
     _launchAtLogin = foregroundTaskOptions.autoRunOnBoot;
@@ -124,7 +131,7 @@ class ForegroundTaskDesktop extends FlutterForegroundTaskPlatform
     _callback = callback;
     _autoRestarts = 0;
 
-    await _bridge.startIndicator(_indicatorArgs());
+    await _bridge.startIndicator(_indicatorArgs(postNotification: true));
     _running = true;
     if (callback != null) {
       await _spawnTask(callback, TaskStarter.developer);
@@ -157,13 +164,19 @@ class ForegroundTaskDesktop extends FlutterForegroundTaskPlatform
       text: notificationText,
       buttons: notificationButtons,
       callback: callback,
+      progress: notificationProgress,
     ),
   );
 
   Future<void> _applyUpdate(Map<Object?, Object?> u) async {
     if (!_running) throw ServiceNotStartedException();
+    final String oldTitle = _title;
+    final String oldText = _text;
     if (u['title'] != null) _title = u['title'] as String;
     if (u['text'] != null) _text = u['text'] as String;
+    if (u['progress'] != null) {
+      _progress = _encodeProgress((u['progress'] as Map).cast<String, dynamic>());
+    }
     if (u['buttons'] != null) {
       _buttons = [
         for (final Object? b in u['buttons'] as List)
@@ -178,7 +191,9 @@ class ForegroundTaskDesktop extends FlutterForegroundTaskPlatform
     final Map? action = u['action'] as Map?;
     if (action != null) _action = Map<String, dynamic>.from(action);
 
-    await _bridge.updateIndicator(_indicatorArgs());
+    await _bridge.updateIndicator(_indicatorArgs(
+      postNotification: _title != oldTitle || _text != oldText,
+    ));
 
     // Like Android: a different callback restarts the task, otherwise only
     // the repeat timer is updated.
@@ -330,7 +345,11 @@ class ForegroundTaskDesktop extends FlutterForegroundTaskPlatform
   void minimizeApp() => _bridge.hideWindow().catchError(_logError);
 
   @override
-  void launchApp([String? route]) => _bridge.showWindow().catchError(_logError);
+  Future<bool> launchApp([String? route]) =>
+      _bridge.showWindow().then((_) => true).catchError((Object e) {
+        _logError(e);
+        return false;
+      });
 
   @override
   void setOnLockScreenVisibility(bool isVisible) {}
@@ -369,6 +388,26 @@ class ForegroundTaskDesktop extends FlutterForegroundTaskPlatform
 
   @override
   Future<bool> openAlarmsAndRemindersSettings() async => true;
+
+  /// A progress map for the native side, or null for no bar
+  /// (NotificationProgress.none()).
+  static Map<String, dynamic>? _encodeProgress(Map<String, dynamic>? p) {
+    if (p == null) return null;
+    final int max = (p['max'] as num?)?.toInt() ?? 0;
+    final bool indeterminate = p['indeterminate'] == true;
+    if (!indeterminate && max <= 0) return null;
+    final int progress = ((p['progress'] as num?)?.toInt() ?? 0).clamp(0, max);
+    return {'max': max, 'progress': progress, 'indeterminate': indeterminate};
+  }
+
+  /// For tests: what the native side last showed.
+  @visibleForTesting
+  static Future<Map<String, dynamic>> debugNativeState() async {
+    final FlutterForegroundTaskPlatform instance =
+        FlutterForegroundTaskPlatform.instance;
+    if (instance is ForegroundTaskDesktop) return instance._bridge.debugState();
+    return {};
+  }
 
   static List<Map<String, String>> _encodeButtons(
     List<NotificationButton>? buttons,

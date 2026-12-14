@@ -194,10 +194,11 @@ class MethodChannelFlutterForegroundTask extends FlutterForegroundTaskPlatform {
   }
 
   @override
-  void launchApp([String? route]) {
+  Future<bool> launchApp([String? route]) async {
     if (platform.isAndroid) {
-      mMDChannel.invokeMethod('launchApp', route);
+      return await mMDChannel.invokeMethod<bool>('launchApp', route) ?? false;
     }
+    return false;
   }
 
   @override

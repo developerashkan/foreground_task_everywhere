@@ -8,14 +8,14 @@
 |:---:|:---:|:---:|:---:|:---:|
 | ✅ foreground service | ✅ background refresh, continued processing (iOS 26) | ✅ tray app | ✅ menu bar app | ✅ panel indicator |
 
-Every platform is tested in CI on every commit: Android 10, 14 and 15 emulators, the iOS simulator, and Windows, macOS (Apple silicon and Intel) and Linux.
+Every platform is tested in CI on every commit: Android 10, 14, 15 and 16 emulators, the iOS simulator, and Windows, macOS (Apple silicon and Intel) and Linux.
 
 ## Why this package
 
 - **Cross-platform for real.** On desktop, closing the window hides it and the task keeps running; a tray icon (Windows), menu bar item (macOS) or panel indicator (Linux) takes the role of the notification, with its buttons in a menu; the app is kept out of Efficiency mode / App Nap; `autoRunOnBoot` becomes launch at login.
-- **Open bugs of `flutter_foreground_task` fixed.** 19 problems behind 31 issues, from the start/stop crash, the Android 15 time limit and Google Play rejections to iOS background refresh that never ran Dart code, `onDestroy` cut off on iOS and notification buttons that did nothing, each with a test on Android emulators or the iOS simulator. See the table below.
+- **Open bugs of `flutter_foreground_task` fixed.** 23 problems behind 40 issues and pull requests, from the start/stop crash, the Android 15 time limit and Google Play rejections to iOS background refresh that never ran Dart code, `onDestroy` cut off on iOS and notification buttons that did nothing, each with a test on Android emulators or the iOS simulator. See the table below.
 - **iOS that really runs your code in the background.** Background refresh now runs `onRepeatEvent` (and starts the task again if iOS had ended the app), `onDestroy` gets time to finish, and on iOS 26 `startIOSContinuedProcessing` keeps working in the background with a progress banner, the closest iOS has to a foreground service.
-- **More from the notification.** A progress bar (`NotificationProgress`), sound that works, buttons that always arrive, and a notification you can hide and show while the service runs.
+- **More from the notification.** A progress bar (`NotificationProgress`, with the Android 16 progress style, the taskbar on Windows and the Dock on macOS), sound that works, buttons that always arrive, a notification you can hide and show while the service runs, and real system notifications on desktop.
 - **Made for apps that must stay connected**, such as a watch, Bluetooth or sensor companion: the service survives the Android 15 `dataSync` limit, manufacturer battery killers can be handled, and there is a guide (see "Staying connected").
 - **Same API, one dependency.** Change the import and two lines of native setup; data saved with `saveData` is kept.
 
@@ -27,7 +27,7 @@ The Dart API and the Android and iOS code started from `flutter_foreground_task`
 
 ## Fixed compared to flutter_foreground_task
 
-Bugs of `flutter_foreground_task` 11.0.3 that are fixed in this package. Found another one? [Open an issue](https://github.com/developerashkan/foreground_task_everywhere/issues). Each one has a test that runs in CI, on Android emulators (Android 10, 14 and 15) or the iOS simulator.
+Bugs of `flutter_foreground_task` 11.0.3 that are fixed in this package. Found another one? [Open an issue](https://github.com/developerashkan/foreground_task_everywhere/issues). Each one has a test that runs in CI, on Android emulators (Android 10, 14, 15 and 16) or the iOS simulator.
 
 | Upstream issue | What happened | What changed |
 |---|---|---|
@@ -44,12 +44,16 @@ Bugs of `flutter_foreground_task` 11.0.3 that are fixed in this package. Found a
 | [#322](https://github.com/Dev-hwang/flutter_foreground_task/issues/322), [#313](https://github.com/Dev-hwang/flutter_foreground_task/issues/313) | Notification buttons did nothing on some phones (Xiaomi HyperOS and others): `onNotificationButtonPressed` was not called | Presses go to a receiver declared in the manifest and named in the intent, instead of an implicit broadcast; each button always carries its current id |
 | [#329](https://github.com/Dev-hwang/flutter_foreground_task/issues/329) | `playSound: true` played nothing, because the channel's default importance (`LOW`) never makes a sound | With `playSound`, the channel is created with at least `IMPORTANCE_DEFAULT`. Android keeps a channel's settings once created, so use a new `channelId` if an old one exists |
 | [PR #394](https://github.com/Dev-hwang/flutter_foreground_task/pull/394) | No progress bar in the notification | `startService` / `updateService(notificationProgress: NotificationProgress(max: 100, progress: 40))`, `.indeterminate()`, `.none()` |
+| [#301](https://github.com/Dev-hwang/flutter_foreground_task/issues/301) | `launchApp()` did nothing from the background: Android 10+ blocks it without "Display over other apps" | The app opens when Android allows it; otherwise a "tap to open" notification is shown (full screen where allowed). `launchApp()` returns which happened |
+| [#317](https://github.com/Dev-hwang/flutter_foreground_task/issues/317) | `wakeUpScreen()` did nothing on HyperOS and other phones | The wake lock was released right after it was taken; it is now held for 3 s |
+| [PR #403](https://github.com/Dev-hwang/flutter_foreground_task/pull/403) | `sendDataToMain` dropped data silently when the UI was closed | It returns `false` when nothing listens |
 | [#306](https://github.com/Dev-hwang/flutter_foreground_task/issues/306) | No way to hide the notification while the service runs | `setAndroidNotificationVisible(false)`: the service runs on as a background service tied to the app's life; `setAndroidNotificationVisible(true)` (while the app is on screen) makes it a foreground service again |
+| **iOS** [#398](https://github.com/Dev-hwang/flutter_foreground_task/issues/398), [#393](https://github.com/Dev-hwang/flutter_foreground_task/issues/393) | "No launch handler registered" crash when iOS started the app for a refresh before the plugin registered, and the registration the Flutter team asked to move for UIScene apps | The refresh task is registered when the plugin's code is loaded (`+load`), before launch finishes, and only when the identifier is in Info.plist |
 | **iOS** [#374](https://github.com/Dev-hwang/flutter_foreground_task/issues/374) | Background app refresh only waited 25 seconds: no Dart code ran in the background | Each refresh runs the task's `onRepeatEvent` once. If iOS had ended the app while the service ran, the task is started again first (`TaskStarter.system`) |
 | **iOS** [#392](https://github.com/Dev-hwang/flutter_foreground_task/issues/392), [#399](https://github.com/Dev-hwang/flutter_foreground_task/issues/399) | When the app was swiped away, `sleep(5)` blocked the main thread, so the async part of `onDestroy` never ran, and used up the 5 s iOS gives, so iOS killed the app (`0x8BADF00D`) | `onDestroy` gets up to 3 s with the main thread working, and the app returns as soon as it has finished |
 | **iOS** [PR #402](https://github.com/Dev-hwang/flutter_foreground_task/pull/402) | Apps that only need the Android service still scheduled iOS refreshes | `setIOSBackgroundRefreshEnabled(false)`; nothing is scheduled either when the identifier is missing from Info.plist |
 | **iOS** [#364](https://github.com/Dev-hwang/flutter_foreground_task/issues/364) | The CocoaPods and Swift Package Manager builds asked for different minimum iOS versions | Both need iOS 13 |
-| **iOS** [#381](https://github.com/Dev-hwang/flutter_foreground_task/issues/381) | No way to keep working in the background on iOS like an Android foreground service | iOS 26+: `startIOSContinuedProcessing(title:, subtitle:)` (BGContinuedProcessingTask), with progress, and `TaskHandler.onIOSContinuedProcessingExpired` |
+| **iOS** [#381](https://github.com/Dev-hwang/flutter_foreground_task/issues/381), [#349](https://github.com/Dev-hwang/flutter_foreground_task/issues/349) | No way to keep working in the background on iOS like an Android foreground service | iOS 26+: `startIOSContinuedProcessing(title:, subtitle:)` (BGContinuedProcessingTask), with progress, and `TaskHandler.onIOSContinuedProcessingExpired` |
 
 ## Install
 
@@ -254,8 +258,11 @@ ForegroundTaskDesktop.configure(const DesktopTaskOptions(
   windowsTrayIconPath: r'C:\path\icon.ico',
   macosStatusIconPath: '/path/to/template.png',
   macosHideDockIconWhenHidden: false,  // see the API docs first
+  showSystemNotification: true,        // a system notification on start and when the text changes
 ));
 ```
+
+`notificationProgress` works on desktop too: the bar is shown on the taskbar button (Windows) or the Dock icon (macOS), and the percentage in the tray / menu bar tooltip and menu (all three).
 
 ### After launch at login
 
@@ -282,14 +289,14 @@ A foreground service is an Android concept. iOS and the desktop systems have no 
 | Persistent indicator | notification | notification; progress banner (iOS 26) | tray icon + menu | menu bar item + menu | AppIndicator + menu |
 | Notification buttons | ✅ | ✅ | ✅ menu items | ✅ menu items | ✅ menu items |
 | Notification press | ✅ | ✅ | ✅ tray click | ✅ item click | ✅ "Open" item / middle click |
-| Notification progress bar | ✅ | – | – | – | – |
+| Notification progress bar | ✅ (Android 16: progress style) | – | ✅ taskbar button + tooltip | ✅ Dock icon + tooltip | ✅ in the menu and title |
 | Protected from throttling | ✅ | – | ✅ Efficiency mode off | ✅ App Nap off | – (no such throttling) |
 | `allowWakeLock` | ✅ | – | ✅ `SetThreadExecutionState` | ✅ `NSProcessInfo` activity | ✅ `gtk_application_inhibit` |
 | `autoRunOnBoot` | restarts the service | – | launch at login (`HKCU\…\Run`) | launch at login (`SMAppService`, macOS 13+) | launch at login (XDG autostart) |
 | `wasLaunchedAtLogin` | – | – | ✅ | ❌ always `false` | ✅ |
 | Task restarted if it crashes (`allowAutoRestart`) | ✅ | – | ✅ up to 5 times | ✅ up to 5 times | ✅ up to 5 times |
 | Survives the app being quit or killed | partly | started again by background refresh | ❌ | ❌ | ❌ |
-| System toast notification | ✅ | ✅ | ❌ (tooltip only) | ❌ (tooltip only) | ❌ (menu header only) |
+| System notification | ✅ | ✅ | ✅ with `showSystemNotification` | ✅ with `showSystemNotification` (with buttons) | ✅ with `showSystemNotification` (with buttons, libnotify) |
 
 ¹ Only when the panel indicator is available (see Install).
 ² iOS runs the task while the app is on screen and for a short time after. In the background, background refresh runs `onRepeatEvent` now and then (as iOS decides), and on iOS 26 `startIOSContinuedProcessing` keeps it running for work the user started.
@@ -307,11 +314,12 @@ The task lives as long as your app's process. It is **not** a Windows service or
 
 ## Status
 
-- **Android:** every fix above has an integration test that runs in CI on Android 10 (API 29), 14 (API 34) and 15 (API 35) emulators; Android 15 runs with a shortened `dataSync` time limit to test the timeout.
+- **Android:** every fix above has an integration test that runs in CI on Android 10 (API 29), 14 (API 34), 15 (API 35) and 16 (API 36) emulators; Android 15 runs with a shortened `dataSync` time limit to test the timeout.
 - **iOS:** the integration test and the iOS fixes above pass in CI on the iOS simulator (refresh and app termination are simulated there, since the simulator cannot be made to run a real background refresh on demand). Continued processing is compiled with the iOS 26 SDK; it was not tried on a real device.
 - **Windows:** tested on Windows Server 2022 with the integration test and the example app (debug and release), and in CI on `windows-latest`.
 - **macOS:** the integration test passes in CI on `macos-latest` (Apple silicon) and `macos-15-intel`.
 - **Linux:** the integration test passes in CI on `ubuntu-latest` under Xvfb.
+- Desktop system notifications and progress are checked in CI by reading back what the native side showed; clicking a real notification was not tried by hand.
 - Clicking the real tray icon and menu was tested by hand on Windows only. The manufacturer settings screens (Xiaomi, Samsung...) were not tested on those phones.
 - **Web is not supported, on purpose.** A browser tab cannot keep work running after it is closed, hidden tabs are throttled to about one timer per minute, and there is no persistent indicator. A "foreground task" on the web would promise something the browser does not allow.
 

@@ -1,3 +1,14 @@
+## 0.4.0
+
+* Desktop: new `DesktopTaskOptions.showSystemNotification`: a real system notification (Windows notification, macOS Notification Center, Linux libnotify) when the service starts and when its title or text changes. Clicking it is `onNotificationPressed`; on macOS and Linux it carries the notification buttons.
+* Desktop: `notificationProgress` is shown on the taskbar button (Windows) or the Dock icon (macOS), and as a percentage in the tray / menu bar tooltip and menu (all three).
+* Android 16: `notificationProgress` uses the progress-centric `Notification.ProgressStyle`. The plugin compiles against SDK 36.
+* Android: `launchApp()` returns `Future<bool>`. When Android 10+ does not let the app open itself from the background, a "tap to open" notification is shown instead of nothing (#301).
+* Android: `wakeUpScreen()` holds its wake lock for 3 s instead of releasing it at once (#317).
+* `sendDataToMain` returns whether anything listens (idea of upstream PR #403).
+* Windows: the tray tooltip showed a literal `\n` between the title and the text; it is a line break now.
+* README: #398, #393 and #349 listed as fixed (the iOS refresh registration and continued processing of 0.3.0).
+
 ## 0.3.0
 
 iOS and notification fixes of `flutter_foreground_task` 11.0.3.

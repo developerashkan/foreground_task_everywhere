@@ -99,7 +99,8 @@ class ForegroundService : Service() {
             val service = instance
             val info = mutableMapOf<String, Any?>(
                 "running" to isRunningServiceState.value,
-                "visible" to isNotificationVisible
+                "visible" to isNotificationVisible,
+                "launchUsedNotification" to PluginUtils.lastLaunchUsedNotification
             )
             if (service == null) return info
             val notification = service.lastNotification
@@ -109,6 +110,7 @@ class ForegroundService : Service() {
                 info["indeterminate"] =
                     notification.extras.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE, false)
                 info["buttons"] = notification.actions?.size ?: 0
+                info["style"] = notification.extras.getString(Notification.EXTRA_TEMPLATE)
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 val nm = context.getSystemService(NotificationManager::class.java)
@@ -500,6 +502,11 @@ class ForegroundService : Service() {
 
             if (progress != null) {
                 builder.setProgress(progress.max, progress.progress, progress.indeterminate)
+                // Android 16: the progress-centric style (a wider bar, shown
+                // in the status bar chip and on the lock screen).
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
+                    builder.style = createProgressStyle(progress)
+                }
             }
 
             val actions = buildNotificationActions(currButtons)
@@ -690,6 +697,18 @@ class ForegroundService : Service() {
         }
 
         return PendingIntent.getActivity(this, RequestCode.NOTIFICATION_PRESSED, intent, flags)
+    }
+
+    @RequiresApi(Build.VERSION_CODES.BAKLAVA)
+    private fun createProgressStyle(progress: NotificationProgress): Notification.ProgressStyle {
+        val style = Notification.ProgressStyle()
+        if (progress.indeterminate) {
+            style.setProgressIndeterminate(true)
+        } else {
+            style.setProgressSegments(listOf(Notification.ProgressStyle.Segment(progress.max)))
+            style.setProgress(progress.progress.coerceIn(0, progress.max))
+        }
+        return style
     }
 
     /** An explicit intent to [NotificationActionReceiver]. */

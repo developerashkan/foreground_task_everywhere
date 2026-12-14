@@ -63,6 +63,14 @@ std::optional<bool> GetBool(const flutter::EncodableMap& map, const char* key) {
   return std::nullopt;
 }
 
+std::optional<int64_t> GetInt(const flutter::EncodableMap& map, const char* key) {
+  const flutter::EncodableValue* v = Find(map, key);
+  if (v == nullptr) return std::nullopt;
+  if (auto i = std::get_if<int32_t>(v)) return *i;
+  if (auto l = std::get_if<int64_t>(v)) return *l;
+  return std::nullopt;
+}
+
 std::wstring ExecutablePath() {
   std::wstring path(MAX_PATH, L'\0');
   for (;;) {
@@ -119,6 +127,7 @@ ForegroundTaskEverywherePlugin::~ForegroundTaskEverywherePlugin() {
   channel_->SetMethodCallHandler(nullptr);
   RemoveTrayIcon();
   SetKeepAwake(false);
+  if (taskbar_ != nullptr) taskbar_->Release();
   if (owns_icon_ && icon_ != nullptr) DestroyIcon(icon_);
 }
 
@@ -149,6 +158,10 @@ void ForegroundTaskEverywherePlugin::HandleMethodCall(
     } else if (running_) {
       UpdateTrayIcon();
     }
+    if (running_) {
+      ApplyTaskbarProgress();
+      if (post_notification_) ShowSystemNotification();
+    }
     if (running_ && args != nullptr) {
       SetKeepAwake(keep_awake_);
       SetEfficiencyModeAllowed(!efficiency_opt_out_);
@@ -174,6 +187,20 @@ void ForegroundTaskEverywherePlugin::HandleMethodCall(
     HWND hwnd = MainWindow();
     if (hwnd != nullptr) PostMessageW(hwnd, WM_CLOSE, 0, 0);
     result->Success();
+  } else if (method == "debugState") {
+    int64_t progress = -1;
+    if (progress_state_ == 2) progress = -2;
+    if (progress_state_ == 1 && progress_max_ > 0) {
+      progress = progress_value_ * 100 / progress_max_;
+    }
+    flutter::EncodableMap state;
+    state[flutter::EncodableValue("notifications")] =
+        flutter::EncodableValue(notification_count_);
+    state[flutter::EncodableValue("lastNotificationTitle")] =
+        flutter::EncodableValue(Utf8(last_notification_title_));
+    state[flutter::EncodableValue("progress")] = flutter::EncodableValue(progress);
+    state[flutter::EncodableValue("tooltip")] = flutter::EncodableValue(Utf8(TrayTip()));
+    result->Success(flutter::EncodableValue(state));
   } else if (method == "wasLaunchedAtLogin") {
     std::wstring command_line = GetCommandLineW();
     result->Success(flutter::EncodableValue(
@@ -187,6 +214,20 @@ void ForegroundTaskEverywherePlugin::ApplyArgs(const flutter::EncodableMap& args
   if (auto v = GetString(args, "title")) title_ = *v;
   if (auto v = GetString(args, "text")) text_ = *v;
   if (auto v = GetBool(args, "keepAwake")) keep_awake_ = *v;
+  post_notification_ = GetBool(args, "postNotification").value_or(false);
+
+  progress_state_ = 0;
+  if (const auto* progress_value = Find(args, "progress")) {
+    if (const auto* p = std::get_if<flutter::EncodableMap>(progress_value)) {
+      if (GetBool(*p, "indeterminate").value_or(false)) {
+        progress_state_ = 2;
+      } else {
+        progress_max_ = GetInt(*p, "max").value_or(0);
+        progress_value_ = GetInt(*p, "progress").value_or(0);
+        if (progress_max_ > 0) progress_state_ = 1;
+      }
+    }
+  }
 
   if (const auto* list_value = Find(args, "buttons")) {
     if (const auto* list = std::get_if<flutter::EncodableList>(list_value)) {
@@ -260,7 +301,7 @@ void ForegroundTaskEverywherePlugin::ShowTrayIcon() {
   data.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP | NIF_SHOWTIP;
   data.uCallbackMessage = kTrayMessage;
   data.hIcon = icon_;
-  std::wstring tip = text_.empty() ? title_ : title_ + L"\n" + text_;
+  std::wstring tip = TrayTip();
   wcsncpy_s(data.szTip, tip.c_str(), _TRUNCATE);
   if (Shell_NotifyIconW(NIM_ADD, &data)) {
     tray_added_ = true;
@@ -280,9 +321,72 @@ void ForegroundTaskEverywherePlugin::UpdateTrayIcon() {
   data.uID = kTrayIconId;
   data.uFlags = NIF_ICON | NIF_TIP | NIF_SHOWTIP;
   data.hIcon = icon_;
-  std::wstring tip = text_.empty() ? title_ : title_ + L"\n" + text_;
+  std::wstring tip = TrayTip();
   wcsncpy_s(data.szTip, tip.c_str(), _TRUNCATE);
   Shell_NotifyIconW(NIM_MODIFY, &data);
+}
+
+std::wstring ForegroundTaskEverywherePlugin::TrayTip() const {
+  std::wstring first = title_;
+  if (progress_state_ == 1) {
+    first += L" (" + std::to_wstring(progress_value_ * 100 / progress_max_) + L"%)";
+  } else if (progress_state_ == 2) {
+    first += L" (\x2026)";
+  }
+  return text_.empty() ? first : first + L"\n" + text_;
+}
+
+// A notification-area balloon. Windows 10 and 11 show it as a regular
+// notification (and keep it in the notification center), with no app
+// registration needed. Clicking it sends NIN_BALLOONUSERCLICK.
+void ForegroundTaskEverywherePlugin::ShowSystemNotification() {
+  // Counted when asked for, like on macOS and Linux, so tests see it even
+  // where the shell refuses balloons (no notification area, Focus Assist).
+  notification_count_++;
+  last_notification_title_ = title_;
+  if (!tray_added_) return;
+  NOTIFYICONDATAW data = {};
+  data.cbSize = sizeof(data);
+  data.hWnd = MainWindow();
+  data.uID = kTrayIconId;
+  data.uFlags = NIF_INFO;
+  data.dwInfoFlags = NIIF_USER | NIIF_LARGE_ICON;
+  data.hBalloonIcon = icon_;
+  std::wstring title = title_.empty() ? std::wstring(L" ") : title_;
+  std::wstring text = text_.empty() ? std::wstring(L" ") : text_;
+  wcsncpy_s(data.szInfoTitle, title.c_str(), _TRUNCATE);
+  wcsncpy_s(data.szInfo, text.c_str(), _TRUNCATE);
+  if (!Shell_NotifyIconW(NIM_MODIFY, &data)) {
+    OutputDebugStringW(L"foreground_task_everywhere: the notification was refused\n");
+  }
+}
+
+// The progress on the app's taskbar button.
+void ForegroundTaskEverywherePlugin::ApplyTaskbarProgress() {
+  HWND hwnd = MainWindow();
+  if (hwnd == nullptr) return;
+  if (taskbar_ == nullptr) {
+    if (progress_state_ == 0) return;
+    if (FAILED(CoCreateInstance(CLSID_TaskbarList, nullptr, CLSCTX_INPROC_SERVER,
+                                IID_PPV_ARGS(&taskbar_)))) {
+      taskbar_ = nullptr;
+      return;
+    }
+    if (FAILED(taskbar_->HrInit())) {
+      taskbar_->Release();
+      taskbar_ = nullptr;
+      return;
+    }
+  }
+  if (progress_state_ == 1) {
+    taskbar_->SetProgressState(hwnd, TBPF_NORMAL);
+    taskbar_->SetProgressValue(hwnd, static_cast<ULONGLONG>(progress_value_),
+                               static_cast<ULONGLONG>(progress_max_));
+  } else if (progress_state_ == 2) {
+    taskbar_->SetProgressState(hwnd, TBPF_INDETERMINATE);
+  } else {
+    taskbar_->SetProgressState(hwnd, TBPF_NOPROGRESS);
+  }
 }
 
 void ForegroundTaskEverywherePlugin::RemoveTrayIcon() {
@@ -358,6 +462,7 @@ std::optional<LRESULT> ForegroundTaskEverywherePlugin::HandleWindowProc(
     switch (LOWORD(lparam)) {
       case NIN_SELECT:
       case NIN_KEYSELECT:
+      case NIN_BALLOONUSERCLICK:
         ShowMainWindow();
         Invoke("onIndicatorPressed");
         break;
@@ -385,6 +490,8 @@ void ForegroundTaskEverywherePlugin::HideMainWindow() {
 void ForegroundTaskEverywherePlugin::Stop() {
   bool was_running = running_;
   running_ = false;
+  progress_state_ = 0;
+  ApplyTaskbarProgress();
   RemoveTrayIcon();
   SetKeepAwake(false);
   SetEfficiencyModeAllowed(true);

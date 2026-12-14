@@ -27,6 +27,10 @@ abstract interface class NativeBridge {
   Future<bool> isWindowVisible();
   Future<void> quitApp();
   Future<bool> wasLaunchedAtLogin();
+
+  /// For tests: what the native side last showed (system notifications
+  /// posted, progress).
+  Future<Map<String, dynamic>> debugState();
 }
 
 /// The [NativeBridge] used in apps: one MethodChannel to the C++ (Windows)
@@ -80,4 +84,10 @@ class MethodChannelNativeBridge implements NativeBridge {
   @override
   Future<bool> wasLaunchedAtLogin() async =>
       await channel.invokeMethod<bool>('wasLaunchedAtLogin') ?? false;
+
+  @override
+  Future<Map<String, dynamic>> debugState() async {
+    final Map<Object?, Object?>? state = await channel.invokeMethod('debugState');
+    return state?.cast<String, dynamic>() ?? {};
+  }
 }

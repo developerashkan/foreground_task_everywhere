@@ -28,6 +28,7 @@ Map<String, Object?> encodeUpdate({
   String? text,
   List<NotificationButton>? buttons,
   Function? callback,
+  NotificationProgress? progress,
 }) => {
   'action': options?.eventAction.toJson(),
   'allowWakeLock': options?.allowWakeLock,
@@ -37,4 +38,5 @@ Map<String, Object?> encodeUpdate({
   'text': text,
   'buttons': buttons?.map((b) => {'id': b.id, 'text': b.text}).toList(),
   'callback': callback,
+  'progress': progress?.toJson(),
 };

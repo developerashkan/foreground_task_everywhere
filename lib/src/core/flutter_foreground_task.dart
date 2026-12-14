@@ -286,10 +286,16 @@ class FlutterForegroundTask {
   /// Send data to [TaskHandler].
   static void sendDataToTask(Object data) => _platform.sendDataToTask(data);
 
-  /// Send date to main isolate.
-  static void sendDataToMain(Object data) {
+  /// Send data to the main isolate.
+  ///
+  /// Returns false when nothing listens: the UI has not called
+  /// [initCommunicationPort], or it has been closed. flutter_foreground_task
+  /// dropped such data without telling (idea of upstream PR #403).
+  static bool sendDataToMain(Object data) {
     final SendPort? sendPort = IsolateNameServer.lookupPortByName(_kPortName);
-    sendPort?.send(data);
+    if (sendPort == null) return false;
+    sendPort.send(data);
+    return true;
   }
 
   // ====================== Storage ======================
@@ -377,9 +383,13 @@ class FlutterForegroundTask {
   /// It is also possible to pass a route to this function but the route will only
   /// be loaded if the app is not already running.
   ///
-  /// This function requires the "android.permission.SYSTEM\_ALERT\_WINDOW" permission and
-  /// requires using the `openSystemAlertWindowSettings()` function to grant the permission.
-  static void launchApp([String? route]) => _platform.launchApp(route);
+  /// Android 10+ does not let an app open itself from the background unless
+  /// the user allowed "Display over other apps" (`openSystemAlertWindowSettings()`).
+  /// Without it, flutter_foreground_task did nothing (upstream #301); now a
+  /// "tap to open" notification is shown instead (full screen when the app may
+  /// use full-screen intents). Returns true when the app was opened, false
+  /// when that notification was shown instead.
+  static Future<bool> launchApp([String? route]) => _platform.launchApp(route);
 
   /// Toggles lockScreen visibility.
   static void setOnLockScreenVisibility(bool isVisible) =>
@@ -389,6 +399,10 @@ class FlutterForegroundTask {
   static Future<bool> get isAppOnForeground => _platform.isAppOnForeground;
 
   /// Wake up the screen of a device that is turned off.
+  ///
+  /// Android: the screen is kept on for 3 seconds; flutter_foreground_task
+  /// released its wake lock at once, which phones such as HyperOS ignored
+  /// (upstream #317).
   static void wakeUpScreen() => _platform.wakeUpScreen();
 
   /// Android: whether this phone has a manufacturer screen where the user

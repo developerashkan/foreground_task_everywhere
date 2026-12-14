@@ -1,6 +1,7 @@
 import Cocoa
 import FlutterMacOS
 import ServiceManagement
+import UserNotifications
 
 /// Native side of foreground_task_everywhere on macOS.
 ///
@@ -10,7 +11,7 @@ import ServiceManagement
 /// of closing it (and, if asked, hides the Dock icon). An NSProcessInfo
 /// activity keeps App Nap from throttling the app and, if asked, keeps the
 /// Mac from idle sleep. Launch at login uses SMAppService (macOS 13+).
-public class ForegroundTaskEverywherePlugin: NSObject, FlutterPlugin {
+public class ForegroundTaskEverywherePlugin: NSObject, FlutterPlugin, UNUserNotificationCenterDelegate {
   private struct Button {
     let id: String
     let text: String
@@ -36,6 +37,20 @@ public class ForegroundTaskEverywherePlugin: NSObject, FlutterPlugin {
   private var quitLabel = "Quit"
   private var iconPath: String?
   private var hideDockIconWhenHidden = false
+
+  // Progress: nil = none; indeterminate when progressIndeterminate.
+  private var progressValue: Int = 0
+  private var progressMax: Int = 0
+  private var progressIndeterminate = false
+  private var hasProgress: Bool { progressIndeterminate || progressMax > 0 }
+  private var dockProgress: NSProgressIndicator?
+
+  private var postNotification = false
+  private var notificationCount = 0
+  private var lastNotificationTitle = ""
+  private var askedNotificationPermission = false
+  private static let notificationId = "foreground_task_everywhere.notification"
+  private static let categoryId = "foreground_task_everywhere.category"
 
   private static let loginItemDefaultsKey = "foreground_task_everywhere.registeredLoginItem"
 
@@ -67,9 +82,22 @@ public class ForegroundTaskEverywherePlugin: NSObject, FlutterPlugin {
       if running {
         showStatusItem()
         updateActivity()
+        updateDockProgress()
+        if postNotification { showSystemNotification() }
         if let login = args?["launchAtLogin"] as? Bool { setLaunchAtLogin(login) }
       }
       result(nil)
+    case "debugState":
+      var progress = -1
+      if progressIndeterminate { progress = -2 } else if progressMax > 0 {
+        progress = progressValue * 100 / progressMax
+      }
+      result([
+        "notifications": notificationCount,
+        "lastNotificationTitle": lastNotificationTitle,
+        "progress": progress,
+        "tooltip": tooltipText(),
+      ])
     case "stopIndicator":
       stop()
       result(nil)
@@ -98,6 +126,17 @@ public class ForegroundTaskEverywherePlugin: NSObject, FlutterPlugin {
     if let v = args["title"] as? String { title = v }
     if let v = args["text"] as? String { text = v }
     if let v = args["keepAwake"] as? Bool { keepAwake = v }
+    postNotification = args["postNotification"] as? Bool ?? false
+    progressMax = 0
+    progressValue = 0
+    progressIndeterminate = false
+    if let p = args["progress"] as? [String: Any] {
+      progressIndeterminate = p["indeterminate"] as? Bool ?? false
+      if !progressIndeterminate {
+        progressMax = (p["max"] as? NSNumber)?.intValue ?? 0
+        progressValue = (p["progress"] as? NSNumber)?.intValue ?? 0
+      }
+    }
     if let list = args["buttons"] as? [[String: Any]] {
       buttons = list.compactMap { item in
         guard let id = item["id"] as? String, !id.isEmpty else { return nil }
@@ -170,7 +209,7 @@ public class ForegroundTaskEverywherePlugin: NSObject, FlutterPlugin {
     statusItem = item
     guard let button = item.button else { return }
     button.image = statusImage()
-    button.toolTip = text.isEmpty ? title : "\(title)\n\(text)"
+    button.toolTip = tooltipText()
     button.target = self
     button.action = #selector(statusItemClicked(_:))
     button.sendAction(on: [.leftMouseUp, .rightMouseUp])
@@ -202,7 +241,8 @@ public class ForegroundTaskEverywherePlugin: NSObject, FlutterPlugin {
   private func showMenu() {
     guard let item = statusItem else { return }
     let menu = NSMenu()
-    let header = NSMenuItem(title: text.isEmpty ? title : "\(title) — \(text)", action: nil, keyEquivalent: "")
+    let first = title + progressSuffix()
+    let header = NSMenuItem(title: text.isEmpty ? first : "\(first) — \(text)", action: nil, keyEquivalent: "")
     header.isEnabled = false
     menu.addItem(header)
     if !buttons.isEmpty {
@@ -245,6 +285,124 @@ public class ForegroundTaskEverywherePlugin: NSObject, FlutterPlugin {
 
   @objc private func menuQuit(_ sender: NSMenuItem) {
     channel.invokeMethod("onQuitRequested", arguments: nil)
+  }
+
+  private func progressSuffix() -> String {
+    if progressIndeterminate { return " (…)" }
+    if progressMax > 0 { return " (\(progressValue * 100 / progressMax)%)" }
+    return ""
+  }
+
+  private func tooltipText() -> String {
+    let first = title + progressSuffix()
+    return text.isEmpty ? first : "\(first)\n\(text)"
+  }
+
+  // MARK: - Dock progress
+
+  private func updateDockProgress() {
+    let tile = NSApp.dockTile
+    guard running, hasProgress else {
+      if dockProgress != nil || tile.badgeLabel != nil {
+        tile.contentView = nil
+        tile.badgeLabel = nil
+        dockProgress = nil
+        tile.display()
+      }
+      return
+    }
+    if progressIndeterminate {
+      tile.contentView = nil
+      dockProgress = nil
+      tile.badgeLabel = "…"
+      tile.display()
+      return
+    }
+    tile.badgeLabel = nil
+    if dockProgress == nil {
+      let size = tile.size
+      let container = NSView(frame: NSRect(origin: .zero, size: size))
+      let icon = NSImageView(frame: container.bounds)
+      icon.image = NSApp.applicationIconImage
+      container.addSubview(icon)
+      let bar = NSProgressIndicator(frame: NSRect(
+        x: size.width * 0.1, y: size.height * 0.06, width: size.width * 0.8, height: size.height * 0.14))
+      bar.style = .bar
+      bar.isIndeterminate = false
+      bar.minValue = 0
+      container.addSubview(bar)
+      tile.contentView = container
+      dockProgress = bar
+    }
+    dockProgress?.maxValue = Double(progressMax)
+    dockProgress?.doubleValue = Double(progressValue)
+    tile.display()
+  }
+
+  // MARK: - System notification
+
+  private func showSystemNotification() {
+    // Counted when asked for, so tests see it even where the user (or a CI
+    // machine) has not allowed notifications.
+    notificationCount += 1
+    lastNotificationTitle = title
+    guard Bundle.main.bundleIdentifier != nil else { return }
+    let center = UNUserNotificationCenter.current()
+    if center.delegate == nil { center.delegate = self }
+    let actions = buttons.map {
+      UNNotificationAction(identifier: $0.id, title: $0.text, options: [.foreground])
+    }
+    center.setNotificationCategories([
+      UNNotificationCategory(identifier: Self.categoryId, actions: actions, intentIdentifiers: [], options: [])
+    ])
+    let notificationTitle = title
+    let notificationText = text
+    let post = {
+      let content = UNMutableNotificationContent()
+      content.title = notificationTitle
+      content.body = notificationText
+      content.categoryIdentifier = Self.categoryId
+      center.add(UNNotificationRequest(identifier: Self.notificationId, content: content, trigger: nil))
+    }
+    if askedNotificationPermission {
+      post()
+    } else {
+      askedNotificationPermission = true
+      center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
+        if granted { DispatchQueue.main.async { post() } }
+      }
+    }
+  }
+
+  private func removeSystemNotification() {
+    guard notificationCount > 0, Bundle.main.bundleIdentifier != nil else { return }
+    UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [Self.notificationId])
+  }
+
+  public func userNotificationCenter(
+    _ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+    withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+  ) {
+    if #available(macOS 11.0, *) {
+      completionHandler([.banner, .list])
+    } else {
+      completionHandler([.alert])
+    }
+  }
+
+  public func userNotificationCenter(
+    _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+    withCompletionHandler completionHandler: @escaping () -> Void
+  ) {
+    defer { completionHandler() }
+    guard response.notification.request.identifier == Self.notificationId else { return }
+    let action = response.actionIdentifier
+    if action == UNNotificationDefaultActionIdentifier {
+      showMainWindow()
+      channel.invokeMethod("onIndicatorPressed", arguments: nil)
+    } else if buttons.contains(where: { $0.id == action }) {
+      channel.invokeMethod("onButtonPressed", arguments: action)
+    }
   }
 
   private func removeStatusItem() {
@@ -298,6 +456,8 @@ public class ForegroundTaskEverywherePlugin: NSObject, FlutterPlugin {
     running = false
     removeStatusItem()
     updateActivity()
+    updateDockProgress()
+    removeSystemNotification()
     setLaunchAtLogin(false)
     // Without the status item a hidden window could not be reached any more.
     if wasRunning && !allowClose && !isMainWindowVisible() {

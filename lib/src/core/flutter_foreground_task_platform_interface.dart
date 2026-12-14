@@ -97,7 +97,7 @@ abstract class FlutterForegroundTaskPlatform extends PlatformInterface {
     throw UnimplementedError('minimizeApp() has not been implemented.');
   }
 
-  void launchApp([String? route]) {
+  Future<bool> launchApp([String? route]) {
     throw UnimplementedError('launchApp() has not been implemented.');
   }
 

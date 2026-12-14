@@ -110,6 +110,36 @@ void main() {
       expect(await foregroundBecomes(true), isTrue);
     }
 
+    if (desktop) {
+      // System notification and progress, read back from the native side.
+      await ForegroundTaskDesktop.configure(
+        const DesktopTaskOptions(showSystemNotification: true),
+      );
+      await FlutterForegroundTask.updateService(
+        notificationTitle: 'Syncing',
+        notificationText: 'native',
+        notificationProgress: const NotificationProgress(max: 10, progress: 4),
+      );
+      Map<String, dynamic> state = await ForegroundTaskDesktop.debugNativeState();
+      expect(state['progress'], 40, reason: '$state');
+      expect(state['notifications'], greaterThanOrEqualTo(1), reason: '$state');
+      expect(state['lastNotificationTitle'], 'Syncing', reason: '$state');
+      expect('${state['tooltip']}', 'Syncing (40%)\nnative', reason: '$state');
+
+      await FlutterForegroundTask.updateService(
+        notificationProgress: const NotificationProgress.indeterminate(),
+      );
+      state = await ForegroundTaskDesktop.debugNativeState();
+      expect(state['progress'], -2, reason: '$state');
+
+      await FlutterForegroundTask.updateService(
+        notificationProgress: const NotificationProgress.none(),
+      );
+      state = await ForegroundTaskDesktop.debugNativeState();
+      expect(state['progress'], -1, reason: '$state');
+      await ForegroundTaskDesktop.configure(const DesktopTaskOptions());
+    }
+
     expect(await ForegroundTaskDesktop.wasLaunchedAtLogin(), isFalse);
 
     final Future<void> destroyed = waitFor('destroy');

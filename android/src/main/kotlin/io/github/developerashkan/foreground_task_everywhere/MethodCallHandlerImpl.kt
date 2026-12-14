@@ -96,12 +96,8 @@ class MethodCallHandlerImpl(private val context: Context, private val provider: 
                     result.success(null)
                 }
 
-                "launchApp" -> {
-                    if (args is String?) {
-                        PluginUtils.launchApp(context, args)
-                    }
-                    result.success(null)
-                }
+                "launchApp" ->
+                    result.success(PluginUtils.launchApp(context, args as? String))
 
                 "isAppOnForeground" -> result.success(PluginUtils.isAppOnForeground(context))
 

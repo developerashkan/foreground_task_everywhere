@@ -16,6 +16,7 @@ class DesktopTaskOptions {
     this.linuxTrayIconPath,
     this.macosHideDockIconWhenHidden = false,
     this.windowsDisableEfficiencyMode = true,
+    this.showSystemNotification = false,
   });
 
   /// While the service runs, closing the main window hides it instead of
@@ -62,6 +63,16 @@ class DesktopTaskOptions {
   /// otherwise slows down hidden apps. The default is `true`.
   final bool windowsDisableEfficiencyMode;
 
+  /// Also show a system notification (Windows notification, macOS
+  /// Notification Center, Linux desktop notification) with the notification
+  /// title and text: when the service starts and whenever the title or text
+  /// changes. Clicking it is `onNotificationPressed`; on macOS and Linux the
+  /// notification buttons are shown on it too (on Windows they stay in the
+  /// tray menu). macOS asks the user for permission the first time. The
+  /// default is `false`: the tray / menu bar icon alone is the quieter
+  /// choice for a service that runs for hours.
+  final bool showSystemNotification;
+
   Map<String, dynamic> toJson() => {
     'hideWindowOnClose': hideWindowOnClose,
     'showOpenMenuItem': showOpenMenuItem,
@@ -73,5 +84,6 @@ class DesktopTaskOptions {
     'linuxTrayIconPath': linuxTrayIconPath,
     'macosHideDockIconWhenHidden': macosHideDockIconWhenHidden,
     'windowsDisableEfficiencyMode': windowsDisableEfficiencyMode,
+    'showSystemNotification': showSystemNotification,
   };
 }

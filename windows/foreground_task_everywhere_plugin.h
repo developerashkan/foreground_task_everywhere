@@ -6,6 +6,7 @@
 #include <flutter/plugin_registrar_windows.h>
 #include <windows.h>
 #include <shellapi.h>
+#include <shobjidl.h>
 
 #include <memory>
 #include <optional>
@@ -53,6 +54,9 @@ class ForegroundTaskEverywherePlugin : public flutter::Plugin {
   void UpdateTrayIcon();
   void RemoveTrayIcon();
   void ShowTrayMenu();
+  void ShowSystemNotification();
+  void ApplyTaskbarProgress();
+  std::wstring TrayTip() const;
   void LoadTrayIcon(const std::wstring& path);
   void SetKeepAwake(bool on);
   void SetEfficiencyModeAllowed(bool allowed);
@@ -87,6 +91,17 @@ class ForegroundTaskEverywherePlugin : public flutter::Plugin {
   bool keep_awake_ = false;
   bool efficiency_opt_out_ = false;
   bool launch_at_login_registered_ = false;
+
+  // Progress: 0 none, 1 a bar at progress_value_ of progress_max_,
+  // 2 indeterminate.
+  int progress_state_ = 0;
+  int64_t progress_value_ = 0;
+  int64_t progress_max_ = 0;
+  ITaskbarList3* taskbar_ = nullptr;
+
+  bool post_notification_ = false;
+  int notification_count_ = 0;
+  std::wstring last_notification_title_;
 };
 
 }  // namespace foreground_task_everywhere

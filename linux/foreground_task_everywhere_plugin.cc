@@ -88,7 +88,67 @@ const AppIndicatorApi& IndicatorApi() {
   return api;
 }
 
+// --- libnotify, loaded with dlopen ----------------------------------------
+
+typedef struct _NotifyNotification NotifyNotification;
+typedef void (*NotifyActionCallback)(NotifyNotification* n, char* action,
+                                     gpointer user_data);
+typedef gboolean (*NotifyInitFn)(const char* app_name);
+typedef NotifyNotification* (*NotifyNewFn)(const char* summary,
+                                           const char* body,
+                                           const char* icon);
+typedef gboolean (*NotifyUpdateFn)(NotifyNotification* n, const char* summary,
+                                   const char* body, const char* icon);
+typedef void (*NotifyAddActionFn)(NotifyNotification* n, const char* action,
+                                  const char* label,
+                                  NotifyActionCallback callback,
+                                  gpointer user_data, GFreeFunc free_func);
+typedef void (*NotifyClearActionsFn)(NotifyNotification* n);
+typedef gboolean (*NotifyShowFn)(NotifyNotification* n, GError** error);
+typedef gboolean (*NotifyCloseFn)(NotifyNotification* n, GError** error);
+
+struct NotifyApi {
+  bool loaded = false;
+  bool initted = false;
+  NotifyInitFn init = nullptr;
+  NotifyNewFn create = nullptr;
+  NotifyUpdateFn update = nullptr;
+  NotifyAddActionFn add_action = nullptr;
+  NotifyClearActionsFn clear_actions = nullptr;
+  NotifyShowFn show = nullptr;
+  NotifyCloseFn close = nullptr;
+};
+
+NotifyApi& LibNotify() {
+  static NotifyApi api = [] {
+    NotifyApi a;
+    void* lib = dlopen("libnotify.so.4", RTLD_LAZY | RTLD_LOCAL);
+    if (lib == nullptr) return a;
+    a.init = reinterpret_cast<NotifyInitFn>(dlsym(lib, "notify_init"));
+    a.create = reinterpret_cast<NotifyNewFn>(dlsym(lib, "notify_notification_new"));
+    a.update = reinterpret_cast<NotifyUpdateFn>(dlsym(lib, "notify_notification_update"));
+    a.add_action = reinterpret_cast<NotifyAddActionFn>(
+        dlsym(lib, "notify_notification_add_action"));
+    a.clear_actions = reinterpret_cast<NotifyClearActionsFn>(
+        dlsym(lib, "notify_notification_clear_actions"));
+    a.show = reinterpret_cast<NotifyShowFn>(dlsym(lib, "notify_notification_show"));
+    a.close = reinterpret_cast<NotifyCloseFn>(dlsym(lib, "notify_notification_close"));
+    a.loaded = a.init && a.create && a.update && a.add_action && a.clear_actions &&
+               a.show && a.close;
+    if (!a.loaded) dlclose(lib);
+    return a;
+  }();
+  return api;
+}
+
 // --- small helpers ---------------------------------------------------------
+
+int64_t LookupInt(FlValue* map, const char* key, int64_t fallback) {
+  if (map == nullptr || fl_value_get_type(map) != FL_VALUE_TYPE_MAP) return fallback;
+  FlValue* v = fl_value_lookup_string(map, key);
+  if (v == nullptr || fl_value_get_type(v) != FL_VALUE_TYPE_INT) return fallback;
+  return fl_value_get_int(v);
+}
 
 std::string LookupString(FlValue* map, const char* key, bool* found) {
   *found = false;
@@ -174,6 +234,16 @@ struct _ForegroundTaskEverywherePlugin {
   bool hide_on_close;
   bool show_open_item;
   bool show_quit_item;
+
+  // Progress: 0 none, 1 progress_value of progress_max, 2 indeterminate.
+  int progress_state;
+  int64_t progress_value;
+  int64_t progress_max;
+
+  bool post_notification;
+  int notification_count;
+  std::string* last_notification_title;
+  NotifyNotification* notification;
 };
 
 G_DEFINE_TYPE(ForegroundTaskEverywherePlugin, foreground_task_everywhere_plugin,
@@ -236,11 +306,19 @@ void OnMenuButton(GtkMenuItem* item, gpointer user_data) {
   Invoke(self, "onButtonPressed", value);
 }
 
+std::string TitleWithProgress(ForegroundTaskEverywherePlugin* self) {
+  if (self->progress_state == 1 && self->progress_max > 0) {
+    return *self->title + " (" +
+           std::to_string(self->progress_value * 100 / self->progress_max) + "%)";
+  }
+  if (self->progress_state == 2) return *self->title + " (…)";
+  return *self->title;
+}
+
 GtkMenu* BuildMenu(ForegroundTaskEverywherePlugin* self, GtkWidget** open_item) {
   GtkWidget* menu = gtk_menu_new();
-  std::string header = self->text->empty()
-                           ? *self->title
-                           : *self->title + " — " + *self->text;
+  std::string first = TitleWithProgress(self);
+  std::string header = self->text->empty() ? first : first + " — " + *self->text;
   GtkWidget* header_item = gtk_menu_item_new_with_label(header.c_str());
   gtk_widget_set_sensitive(header_item, FALSE);
   gtk_menu_shell_append(GTK_MENU_SHELL(menu), header_item);
@@ -295,7 +373,10 @@ void UpdateIndicator(ForegroundTaskEverywherePlugin* self) {
     api.set_icon_full(self->indicator, icon.c_str(), self->title->c_str());
   }
   if (self->indicator == nullptr) return;
-  if (api.set_title != nullptr) api.set_title(self->indicator, self->title->c_str());
+  if (api.set_title != nullptr) {
+    std::string title = TitleWithProgress(self);
+    api.set_title(self->indicator, title.c_str());
+  }
   GtkWidget* open_item = nullptr;
   GtkMenu* menu = BuildMenu(self, &open_item);
   api.set_menu(self->indicator, menu);
@@ -304,6 +385,61 @@ void UpdateIndicator(ForegroundTaskEverywherePlugin* self) {
     api.set_secondary_target(self->indicator, open_item);
   }
   api.set_status(self->indicator, kStatusActive);
+}
+
+void OnNotificationAction(NotifyNotification*, char* action, gpointer user_data) {
+  auto* self = FOREGROUND_TASK_EVERYWHERE_PLUGIN(user_data);
+  if (action == nullptr) return;
+  if (strcmp(action, "default") == 0) {
+    ShowMainWindow(self);
+    Invoke(self, "onIndicatorPressed", nullptr);
+    return;
+  }
+  for (const Button& b : *self->buttons) {
+    if (b.id == action) {
+      g_autoptr(FlValue) value = fl_value_new_string(action);
+      Invoke(self, "onButtonPressed", value);
+      return;
+    }
+  }
+}
+
+// A desktop notification through libnotify (loaded at run time), with the
+// notification buttons as actions and a click on it as "default".
+void ShowSystemNotification(ForegroundTaskEverywherePlugin* self) {
+  self->notification_count++;
+  *self->last_notification_title = *self->title;
+  NotifyApi& api = LibNotify();
+  if (!api.loaded) return;
+  if (!api.initted) {
+    std::string name = ExecutableName();
+    api.initted = api.init(name.c_str());
+    if (!api.initted) return;
+  }
+  std::string icon = IconName(self);
+  if (self->notification == nullptr) {
+    self->notification =
+        api.create(self->title->c_str(), self->text->c_str(), icon.c_str());
+    if (self->notification == nullptr) return;
+  } else {
+    api.update(self->notification, self->title->c_str(), self->text->c_str(),
+               icon.c_str());
+  }
+  api.clear_actions(self->notification);
+  api.add_action(self->notification, "default", "Open", OnNotificationAction,
+                 self, nullptr);
+  for (const Button& b : *self->buttons) {
+    api.add_action(self->notification, b.id.c_str(), b.text.c_str(),
+                   OnNotificationAction, self, nullptr);
+  }
+  api.show(self->notification, nullptr);
+}
+
+void RemoveSystemNotification(ForegroundTaskEverywherePlugin* self) {
+  if (self->notification == nullptr) return;
+  LibNotify().close(self->notification, nullptr);
+  g_object_unref(self->notification);
+  self->notification = nullptr;
 }
 
 void RemoveIndicator(ForegroundTaskEverywherePlugin* self) {
@@ -380,6 +516,19 @@ void ApplyArgs(ForegroundTaskEverywherePlugin* self, FlValue* args) {
   v = LookupString(args, "text", &found);
   if (found) *self->text = v;
   self->keep_awake = LookupBool(args, "keepAwake", self->keep_awake);
+  self->post_notification = LookupBool(args, "postNotification", false);
+
+  self->progress_state = 0;
+  FlValue* progress = fl_value_lookup_string(args, "progress");
+  if (progress != nullptr && fl_value_get_type(progress) == FL_VALUE_TYPE_MAP) {
+    if (LookupBool(progress, "indeterminate", false)) {
+      self->progress_state = 2;
+    } else {
+      self->progress_max = LookupInt(progress, "max", 0);
+      self->progress_value = LookupInt(progress, "progress", 0);
+      if (self->progress_max > 0) self->progress_state = 1;
+    }
+  }
 
   FlValue* list = fl_value_lookup_string(args, "buttons");
   if (list != nullptr && fl_value_get_type(list) == FL_VALUE_TYPE_LIST) {
@@ -411,7 +560,9 @@ void ApplyArgs(ForegroundTaskEverywherePlugin* self, FlValue* args) {
 void Stop(ForegroundTaskEverywherePlugin* self) {
   bool was_running = self->running;
   self->running = false;
+  self->progress_state = 0;
   RemoveIndicator(self);
+  RemoveSystemNotification(self);
   SetKeepAwake(self, false);
   SetLaunchAtLogin(false);
   // Without the icon a hidden window could not be reached any more.
@@ -440,6 +591,7 @@ void HandleMethodCall(ForegroundTaskEverywherePlugin* self,
     }
     if (self->running) {
       UpdateIndicator(self);
+      if (self->post_notification) ShowSystemNotification(self);
       SetKeepAwake(self, self->keep_awake);
       if (is_map) {
         FlValue* login = fl_value_lookup_string(args, "launchAtLogin");
@@ -469,6 +621,22 @@ void HandleMethodCall(ForegroundTaskEverywherePlugin* self,
     GtkWindow* window = MainWindow(self);
     if (window != nullptr) gtk_window_close(window);
     response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
+  } else if (strcmp(method, "debugState") == 0) {
+    int64_t progress = -1;
+    if (self->progress_state == 2) progress = -2;
+    if (self->progress_state == 1 && self->progress_max > 0) {
+      progress = self->progress_value * 100 / self->progress_max;
+    }
+    std::string first = TitleWithProgress(self);
+    std::string tooltip = self->text->empty() ? first : first + "\n" + *self->text;
+    g_autoptr(FlValue) result = fl_value_new_map();
+    fl_value_set_string_take(result, "notifications",
+                             fl_value_new_int(self->notification_count));
+    fl_value_set_string_take(result, "lastNotificationTitle",
+                             fl_value_new_string(self->last_notification_title->c_str()));
+    fl_value_set_string_take(result, "progress", fl_value_new_int(progress));
+    fl_value_set_string_take(result, "tooltip", fl_value_new_string(tooltip.c_str()));
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(result));
   } else if (strcmp(method, "wasLaunchedAtLogin") == 0) {
     g_autoptr(FlValue) result = fl_value_new_bool(LaunchedAtLogin());
     response = FL_METHOD_RESPONSE(fl_method_success_response_new(result));
@@ -490,6 +658,7 @@ static void foreground_task_everywhere_plugin_dispose(GObject* object) {
   }
   self->delete_handler = 0;
   RemoveIndicator(self);
+  RemoveSystemNotification(self);
   g_clear_object(&self->channel);
   G_OBJECT_CLASS(foreground_task_everywhere_plugin_parent_class)->dispose(object);
 }
@@ -502,6 +671,7 @@ static void foreground_task_everywhere_plugin_finalize(GObject* object) {
   delete self->open_label;
   delete self->quit_label;
   delete self->icon_path;
+  delete self->last_notification_title;
   G_OBJECT_CLASS(foreground_task_everywhere_plugin_parent_class)->finalize(object);
 }
 
@@ -530,6 +700,13 @@ static void foreground_task_everywhere_plugin_init(ForegroundTaskEverywherePlugi
   self->hide_on_close = true;
   self->show_open_item = true;
   self->show_quit_item = true;
+  self->progress_state = 0;
+  self->progress_value = 0;
+  self->progress_max = 0;
+  self->post_notification = false;
+  self->notification_count = 0;
+  self->last_notification_title = new std::string();
+  self->notification = nullptr;
 }
 
 static void method_call_cb(FlMethodChannel*, FlMethodCall* method_call,

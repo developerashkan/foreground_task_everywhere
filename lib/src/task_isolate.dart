@@ -214,6 +214,7 @@ class TaskIsolatePlatform extends FlutterForegroundTaskPlatform {
         text: notificationText,
         buttons: notificationButtons,
         callback: callback,
+        progress: notificationProgress,
       ),
     );
   }
@@ -234,7 +235,10 @@ class TaskIsolatePlatform extends FlutterForegroundTaskPlatform {
   void minimizeApp() => _send(kMinimize);
 
   @override
-  void launchApp([String? route]) => _send(kLaunch);
+  Future<bool> launchApp([String? route]) async {
+    _send(kLaunch);
+    return true;
+  }
 
   @override
   void setOnLockScreenVisibility(bool isVisible) {}
