@@ -25,10 +25,15 @@ class RunJournal {
   /// task then starts or stops without a note).
   static const Duration _kTimeout = Duration(seconds: 2);
 
-  static Future<SharedPreferences> _prefs() async {
+  /// [reload] re-reads the store, which is needed only to see what another
+  /// engine or isolate wrote (getLastStop in the UI reading the task's
+  /// notes). The task's own notes are written by the engine that wrote the
+  /// run, and on iOS a stop must be noted within the ~3 s the app has left,
+  /// so they skip it.
+  static Future<SharedPreferences> _prefs({bool reload = false}) async {
     final SharedPreferences prefs =
         await SharedPreferences.getInstance().timeout(_kTimeout);
-    await prefs.reload().timeout(_kTimeout);
+    if (reload) await prefs.reload().timeout(_kTimeout);
     return prefs;
   }
 
@@ -116,7 +121,7 @@ class RunJournal {
   /// run still noted as running while none does was killed.
   static Future<ServiceStopInfo?> lastStop({required bool running}) async {
     try {
-      SharedPreferences prefs = await _prefs();
+      SharedPreferences prefs = await _prefs(reload: true);
       Map<String, dynamic>? run = _readRun(prefs);
       if (run != null && !running) {
         // Right after stopService the task may still be noting its clean
@@ -124,7 +129,7 @@ class RunJournal {
         // before calling the run killed.
         for (int i = 0; i < 15 && run != null; i++) {
           await Future<void>.delayed(const Duration(milliseconds: 100));
-          prefs = await _prefs();
+          prefs = await _prefs(reload: true);
           run = _readRun(prefs);
         }
         if (run != null) return _killed(run);
