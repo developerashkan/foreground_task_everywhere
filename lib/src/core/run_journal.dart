@@ -111,9 +111,19 @@ class RunJournal {
   /// run still noted as running while none does was killed.
   static Future<ServiceStopInfo?> lastStop({required bool running}) async {
     try {
-      final SharedPreferences prefs = await _prefs();
-      final Map<String, dynamic>? run = _readRun(prefs);
-      if (run != null && !running) return _killed(run);
+      SharedPreferences prefs = await _prefs();
+      Map<String, dynamic>? run = _readRun(prefs);
+      if (run != null && !running) {
+        // Right after stopService the task may still be noting its clean
+        // stop (on Android it does so in its own engine): give it a moment
+        // before calling the run killed.
+        for (int i = 0; i < 15 && run != null; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+          prefs = await _prefs();
+          run = _readRun(prefs);
+        }
+        if (run != null) return _killed(run);
+      }
       final String? s = prefs.getString(_kLastStop);
       if (s == null) return null;
       return ServiceStopInfo.fromJson(Map<String, dynamic>.from(jsonDecode(s) as Map));

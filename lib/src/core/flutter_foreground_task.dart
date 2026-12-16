@@ -248,7 +248,10 @@ class FlutterForegroundTask {
   /// `onDestroy` did not run, so resume from the last checkpoint the task
   /// saved (and make the work safe to repeat) instead of starting over.
   ///
-  /// Only runs that have a task callback are noted.
+  /// Only runs that have a task callback are noted. When a run is still
+  /// noted while no service runs, this waits up to 1.5 s for the task to
+  /// finish noting a clean stop (right after [stopService]) before it calls
+  /// the run killed.
   static Future<ServiceStopInfo?> getLastStop() async {
     bool running = false;
     try {
