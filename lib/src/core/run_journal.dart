@@ -21,9 +21,14 @@ class RunJournal {
 
   static DateTime? _lastAlive;
 
+  /// Storage must never hold up the task: give up after [_kTimeout] (the
+  /// task then starts or stops without a note).
+  static const Duration _kTimeout = Duration(seconds: 2);
+
   static Future<SharedPreferences> _prefs() async {
-    final SharedPreferences prefs = await SharedPreferences.getInstance();
-    await prefs.reload();
+    final SharedPreferences prefs =
+        await SharedPreferences.getInstance().timeout(_kTimeout);
+    await prefs.reload().timeout(_kTimeout);
     return prefs;
   }
 

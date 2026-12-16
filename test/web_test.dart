@@ -9,6 +9,7 @@ import 'package:foreground_task_everywhere/foreground_task_everywhere.dart';
 import 'package:foreground_task_everywhere/foreground_task_everywhere_platform_interface.dart';
 import 'package:foreground_task_everywhere/src/web/foreground_task_web.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences_web/shared_preferences_web.dart';
 import 'package:web/web.dart' as web;
 
 class _Handler extends TaskHandler {
@@ -52,6 +53,9 @@ void main() {
 
   setUp(() async {
     web.window.localStorage.clear();
+    // Tests do not run the web plugin registrant: use the real web store
+    // (localStorage), as an app does.
+    SharedPreferencesPlugin.registerWith(null);
     SharedPreferences.resetStatic();
     FlutterForegroundTask.resetStatic();
     platform = ForegroundTaskWeb();
