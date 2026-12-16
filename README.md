@@ -2,13 +2,13 @@
 
 [![ci](https://github.com/developerashkan/foreground_task_everywhere/actions/workflows/ci.yml/badge.svg)](https://github.com/developerashkan/foreground_task_everywhere/actions/workflows/ci.yml)
 
-**One foreground task API for Android, iOS, Windows, macOS and Linux.** Write your `TaskHandler` once and it keeps running in the background on all five platforms, with the API of [`flutter_foreground_task`](https://pub.dev/packages/flutter_foreground_task), so moving over takes a few minutes.
+**One foreground task API for Android, iOS, Windows, macOS and Linux, and the web while the page is open.** Write your `TaskHandler` once and it keeps running in the background on all five, and on the web it runs instead of throwing, with the API of [`flutter_foreground_task`](https://pub.dev/packages/flutter_foreground_task), so moving over takes a few minutes.
 
-| Android | iOS | Windows | macOS | Linux |
-|:---:|:---:|:---:|:---:|:---:|
-| ✅ foreground service | ✅ background refresh, continued processing (iOS 26) | ✅ tray app | ✅ menu bar app | ✅ panel indicator |
+| Android | iOS | Windows | macOS | Linux | Web |
+|:---:|:---:|:---:|:---:|:---:|:---:|
+| ✅ foreground service | ✅ background refresh, continued processing (iOS 26) | ✅ tray app | ✅ menu bar app | ✅ panel indicator | ⚠️ while the page is open |
 
-Every platform is tested in CI on every commit: Android 10, 14, 15, 16 and 17 emulators, the iOS simulator, and Windows, macOS (Apple silicon and Intel) and Linux.
+Every platform is tested in CI on every commit: Android 10, 14, 15, 16 and 17 emulators, the iOS simulator, Windows, macOS (Apple silicon and Intel), Linux and Chrome.
 
 ## Why this package
 
@@ -209,6 +209,10 @@ UNUserNotificationCenter.current().delegate = self
 
 Data saved with `saveData` is kept.
 
+### Web
+
+Nothing to set up. To show the notification, ask for permission first with `FlutterForegroundTask.requestNotificationPermission()` (browsers only allow that after a click). See what the web can and cannot do in "What each platform really does".
+
 ### Linux
 
 Linux needs `libayatana-appindicator3-1` (or `libappindicator3-1`) at run time for the panel icon. On GNOME it also needs the AppIndicator extension, which Ubuntu enables by default. Without them the task still runs, but there is no icon and closing the window quits the app.
@@ -335,26 +339,27 @@ Future<void> main() async {
 
 A foreground service is an Android concept. iOS and the desktop systems have no direct equivalent, so here is exactly what you get:
 
-| | Android | iOS | Windows | macOS | Linux |
-|---|---|---|---|---|---|
-| Task keeps running when the UI is closed | ✅ | partly² | ✅ window is hidden | ✅ app is hidden (Cmd+H) | ✅ window is hidden¹ |
-| Persistent indicator | notification | notification; progress banner (iOS 26) | tray icon + menu | menu bar item + menu | AppIndicator + menu |
-| Notification buttons | ✅ | ✅ | ✅ menu items | ✅ menu items | ✅ menu items |
-| Notification press | ✅ | ✅ | ✅ tray click | ✅ item click | ✅ "Open" item / middle click |
-| Notification progress bar | ✅ (Android 16: progress style) | – | ✅ taskbar button + tooltip | ✅ Dock icon + tooltip | ✅ in the menu and title |
-| Protected from throttling | ✅ | – | ✅ Efficiency mode off | ✅ App Nap off | – (no such throttling) |
-| `allowWakeLock` | ✅ | – | ✅ `SetThreadExecutionState` | ✅ `NSProcessInfo` activity | ✅ `gtk_application_inhibit` |
-| `autoRunOnBoot` | restarts the service | – | launch at login (`HKCU\…\Run`) | launch at login (`SMAppService`, macOS 13+) | launch at login (XDG autostart) |
-| `wasLaunchedAtLogin` | – | – | ✅ | ❌ always `false` | ✅ |
-| Task restarted if it crashes (`allowAutoRestart`) | ✅ | – | ✅ up to 5 times | ✅ up to 5 times | ✅ up to 5 times |
-| Survives the app being quit or killed | partly | started again by background refresh if iOS ended the app, not after a force-quit | ❌ | ❌ | ❌ |
-| Swiped away / force-quit by the user | keeps running (stops with `stopWithTask`) | ends; `onDestroy` gets about 3 s; no background launch until the user opens the app again | – | – | – |
-| `getBackgroundCapabilities()` | continuous, with this phone's limits | periodic, or none when refresh is off; continued processing on iOS 26 | continuous | continuous | continuous |
-| `getLastStop()` | ✅ | ✅ | ✅ | ✅ | ✅ |
-| System notification | ✅ | ✅ | ✅ with `showSystemNotification` | ✅ with `showSystemNotification` (with buttons) | ✅ with `showSystemNotification` (with buttons, libnotify) |
+| | Android | iOS | Windows | macOS | Linux | Web |
+|---|---|---|---|---|---|---|
+| Task keeps running when the UI is closed | ✅ | partly² | ✅ window is hidden | ✅ app is hidden (Cmd+H) | ✅ window is hidden¹ | ❌ stops when the tab is closed; ✅ in a background tab³ |
+| Persistent indicator | notification | notification; progress banner (iOS 26) | tray icon + menu | menu bar item + menu | AppIndicator + menu | – |
+| Notification buttons | ✅ | ✅ | ✅ menu items | ✅ menu items | ✅ menu items | ❌ |
+| Notification press | ✅ | ✅ | ✅ tray click | ✅ item click | ✅ "Open" item / middle click | ✅ if notifications are allowed |
+| Notification progress bar | ✅ (Android 16: progress style) | – | ✅ taskbar button + tooltip | ✅ Dock icon + tooltip | ✅ in the menu and title | in the notification title |
+| Protected from throttling | ✅ | – | ✅ Efficiency mode off | ✅ App Nap off | – (no such throttling) | ✅ repeat events from a Web Worker; a Web Lock keeps Chromium from freezing the tab |
+| `allowWakeLock` | ✅ | – | ✅ `SetThreadExecutionState` | ✅ `NSProcessInfo` activity | ✅ `gtk_application_inhibit` | – |
+| `autoRunOnBoot` | restarts the service | – | launch at login (`HKCU\…\Run`) | launch at login (`SMAppService`, macOS 13+) | launch at login (XDG autostart) | – |
+| `wasLaunchedAtLogin` | – | – | ✅ | ❌ always `false` | ✅ | – |
+| Task restarted if it crashes (`allowAutoRestart`) | ✅ | – | ✅ up to 5 times | ✅ up to 5 times | ✅ up to 5 times | – |
+| Survives the app being quit or killed | partly | started again by background refresh if iOS ended the app, not after a force-quit | ❌ | ❌ | ❌ | ❌ |
+| Swiped away / force-quit by the user | keeps running (stops with `stopWithTask`) | ends; `onDestroy` gets about 3 s; no background launch until the user opens the app again | – | – | – | closing the tab: `onDestroy` is called but not waited for |
+| `getBackgroundCapabilities()` | continuous, with this phone's limits | periodic, or none when refresh is off; continued processing on iOS 26 | continuous | continuous | continuous | none (only while the page is open) |
+| `getLastStop()` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ (a closed tab is `appTerminated`) |
+| System notification | ✅ | ✅ | ✅ with `showSystemNotification` | ✅ with `showSystemNotification` (with buttons) | ✅ with `showSystemNotification` (with buttons, libnotify) | ✅ if the user allowed notifications (no buttons) |
 
 ¹ Only when the panel indicator is available (see Install).
 ² iOS runs the task while the app is on screen and for a short time after. In the background, background refresh runs `onRepeatEvent` now and then (as iOS decides), and on iOS 26 `startIOSContinuedProcessing` keeps it running for work the user started.
+³ On the web the task runs in the page, so it ends when the tab is closed, the browser quits or the page is reloaded; nothing runs after that, not even in an installed PWA (a service worker could run JavaScript now and then, but not your Dart `TaskHandler`). In a background tab Chromium slows page timers down to once a minute, so the repeat events come from a small Web Worker instead. On iOS and Safari the page is suspended soon after it is hidden.
 
 The task lives as long as your app's process. It is **not** a Windows service or a launchd daemon: if the user quits the app (the "Quit" menu item, Cmd+Q, Task Manager), the task stops. That keeps the model simple and matches what users expect from tray apps.
 
@@ -377,7 +382,7 @@ The task lives as long as your app's process. It is **not** a Windows service or
 - The kill case runs in CI on every Android emulator: the app is killed with `kill -9` while the task works, and the next launch must see `killed` and resume from the checkpoint. On iOS the simulator test covers the swipe-away (`appTerminated`) and iOS ending the app in the background (`killed`).
 - Desktop system notifications and progress are checked in CI by reading back what the native side showed; clicking a real notification was not tried by hand.
 - Clicking the real tray icon and menu was tested by hand on Windows only. The manufacturer settings screens (Xiaomi, Samsung...) were not tested on those phones.
-- **Web is not supported, on purpose.** A browser tab cannot keep work running after it is closed, hidden tabs are throttled to about one timer per minute, and there is no persistent indicator. A "foreground task" on the web would promise something the browser does not allow.
+- **Web runs the task only while the page is open**, on purpose: a browser cannot keep work running after the tab is closed, and this package does not pretend otherwise (`getBackgroundCapabilities()` says `none`). It is there so an app that also runs on the web works instead of throwing, and so a page left open in the background keeps its repeat events. The web code is tested in Chrome in CI; that the Web Worker keeps repeat events going in a hidden tab, and the notification itself, were not tested.
 
 ## Credits
 

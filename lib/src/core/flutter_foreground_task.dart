@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:isolate';
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -290,6 +291,8 @@ class FlutterForegroundTask {
 
   /// Initialize port for communication between TaskHandler and UI.
   static void initCommunicationPort() {
+    // The web has one isolate: sendDataToMain calls the callbacks directly.
+    if (kIsWeb) return;
     final ReceivePort newReceivePort = ReceivePort();
     final SendPort newSendPort = newReceivePort.sendPort;
 
@@ -328,6 +331,13 @@ class FlutterForegroundTask {
   /// [initCommunicationPort], or it has been closed. flutter_foreground_task
   /// dropped such data without telling (idea of upstream PR #403).
   static bool sendDataToMain(Object data) {
+    if (kIsWeb) {
+      if (dataCallbacks.isEmpty) return false;
+      for (final DataCallback callback in dataCallbacks.toList()) {
+        callback.call(data);
+      }
+      return true;
+    }
     final SendPort? sendPort = IsolateNameServer.lookupPortByName(_kPortName);
     if (sendPort == null) return false;
     sendPort.send(data);
