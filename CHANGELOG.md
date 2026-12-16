@@ -1,3 +1,11 @@
+## 0.5.0
+
+* New `FlutterForegroundTask.getLastStop()`: how the last run of the task ended (`ServiceStopReason.stopped`, `timeout`, `appTerminated` or `killed`), when, and when it started. A run that ended without `onDestroy` (killed by the OS, a battery manager or "Force stop", or crashed) is detected on the next start, so work can resume from a checkpoint instead of starting over. The reason is saved before `onDestroy` runs.
+* New `FlutterForegroundTask.getBackgroundCapabilities()`: whether background work is continuous (Android, desktop), periodic (iOS background refresh) or only while the app is open, whether iOS 26 continued processing is there, and what can stop it on this device (`BackgroundLimit.batteryOptimized`, `manufacturerMayStop`, `backgroundRefreshOff`).
+* `onDestroy` now learns from Android and iOS why the service stops (the native side sends a map; a plain bool is still understood).
+* README: "When the task is killed: checkpoint and resume", and what a force-quit does on each platform. Fixed the claim that iOS background refresh restarts the task after a force-quit (it does not).
+* CI: an Android test kills the app with `kill -9` while the task works and checks the next launch resumes.
+
 ## 0.4.0
 
 * Desktop: new `DesktopTaskOptions.showSystemNotification`: a real system notification (Windows notification, macOS Notification Center, Linux libnotify) when the service starts and when its title or text changes. Clicking it is `onNotificationPressed`; on macOS and Linux it carries the notification buttons.

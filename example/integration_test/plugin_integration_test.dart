@@ -152,6 +152,13 @@ void main() {
     );
     await destroyed;
     expect(await FlutterForegroundTask.isRunningService, isFalse);
+    final ServiceStopInfo? last = await FlutterForegroundTask.getLastStop();
+    expect(last?.reason, ServiceStopReason.stopped, reason: '$last');
+    if (desktop) {
+      final BackgroundCapabilities c =
+          await FlutterForegroundTask.getBackgroundCapabilities();
+      expect(c.isContinuous, isTrue, reason: '$c');
+    }
     await events.close();
   });
 }

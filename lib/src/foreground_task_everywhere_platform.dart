@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart';
 import 'core/flutter_foreground_task.dart';
 import 'core/flutter_foreground_task_platform_interface.dart';
+import 'core/run_journal.dart';
 
 import 'desktop_task_options.dart';
 import 'native_bridge.dart';
@@ -70,6 +71,7 @@ class ForegroundTaskDesktop extends FlutterForegroundTaskPlatform
   String _text = '';
   List<Map<String, String>> _buttons = const [];
   Map<String, dynamic>? _progress;
+  Timer? _aliveTimer;
   Map<String, dynamic> _action = const {'taskEventType': 1};
   bool _keepAwake = true;
   bool _launchAtLogin = false;
@@ -235,6 +237,13 @@ class ForegroundTaskDesktop extends FlutterForegroundTaskPlatform
   // ====================== Task isolate ======================
 
   Future<void> _spawnTask(Function callback, TaskStarter starter) async {
+    // The journal lives in the main isolate on desktop: it outlives the task
+    // isolate, and plugins such as shared_preferences work here.
+    await RunJournal.begin();
+    _aliveTimer?.cancel();
+    _aliveTimer = Timer.periodic(RunJournal.aliveInterval, (_) {
+      RunJournal.alive();
+    });
     final _TaskHandle task = _TaskHandle();
     _task = task;
     task.fromTask.listen((Object? m) => _onTaskMessage(task, m));
@@ -296,6 +305,9 @@ class ForegroundTaskDesktop extends FlutterForegroundTaskPlatform
     task.close();
     if (!identical(_task, task)) return;
     _task = null;
+    // The run stays noted as running: it did not end cleanly (killed).
+    _aliveTimer?.cancel();
+    _aliveTimer = null;
     if (task.stopping || !_running || !_autoRestart) return;
     final Function? callback = _callback;
     if (callback == null || _autoRestarts >= 5) return;
@@ -306,6 +318,10 @@ class ForegroundTaskDesktop extends FlutterForegroundTaskPlatform
   Future<void> _destroyTask({bool isTimeout = false}) async {
     final _TaskHandle? task = _task;
     if (task == null) return;
+    _aliveTimer?.cancel();
+    _aliveTimer = null;
+    await RunJournal.end(
+        isTimeout ? ServiceStopReason.timeout : ServiceStopReason.stopped);
     task.stopping = true;
     _task = null;
     task.send({kType: kDestroy, kValue: isTimeout});
@@ -362,6 +378,10 @@ class ForegroundTaskDesktop extends FlutterForegroundTaskPlatform
 
   @override
   Future<bool> get isIgnoringBatteryOptimizations async => true;
+
+  @override
+  Future<BackgroundCapabilities> getBackgroundCapabilities() async =>
+      const BackgroundCapabilities(mode: BackgroundMode.continuous);
 
   @override
   Future<bool> openIgnoreBatteryOptimizationSettings() async => true;

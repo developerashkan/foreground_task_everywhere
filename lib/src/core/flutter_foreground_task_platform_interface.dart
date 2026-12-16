@@ -1,6 +1,7 @@
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 
 import 'flutter_foreground_task_method_channel.dart';
+import 'models/background_capabilities.dart';
 import 'models/foreground_service_types.dart';
 import 'models/foreground_task_options.dart';
 import 'models/notification_button.dart';
@@ -146,6 +147,10 @@ abstract class FlutterForegroundTaskPlatform extends PlatformInterface {
   Future<void> stopIOSContinuedProcessing({bool success = true}) async {}
 
   Future<String> get iOSContinuedProcessingState async => 'unsupported';
+
+  /// See [FlutterForegroundTask.getBackgroundCapabilities].
+  Future<BackgroundCapabilities> getBackgroundCapabilities() async =>
+      const BackgroundCapabilities(mode: BackgroundMode.none);
 
   Future<bool> get isIgnoringBatteryOptimizations {
     throw UnimplementedError(

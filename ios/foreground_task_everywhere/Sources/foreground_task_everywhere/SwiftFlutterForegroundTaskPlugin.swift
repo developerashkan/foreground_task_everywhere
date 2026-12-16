@@ -118,6 +118,8 @@ public class SwiftFlutterForegroundTaskPlugin: NSObject, FlutterPlugin {
         case "stopIOSContinuedProcessing":
           ContinuedProcessing.shared.finish(success: args as? Bool ?? true)
           result(nil)
+        case "iOSBackgroundRefreshStatus":
+          result(SwiftFlutterForegroundTaskPlugin.backgroundRefreshStatus())
         case "iOSContinuedProcessingState":
           result(ContinuedProcessing.isSupported ? ContinuedProcessing.shared.state : "unsupported")
         case "debugSimulateTerminate":
@@ -196,6 +198,21 @@ public class SwiftFlutterForegroundTaskPlugin: NSObject, FlutterPlugin {
   // ============== Background App Refresh ==============
   public static var refreshIdentifier: String = "io.github.developerashkan.foreground_task_everywhere.refresh"
   private static var isBgTaskRegistered: Bool = false
+
+  /// "available" when background app refresh can run the task: the
+  /// identifier is in Info.plist, the app has not turned refresh off, and
+  /// the user or the device allows it (Settings, Low Power Mode, parental
+  /// restrictions). Otherwise why not.
+  static func backgroundRefreshStatus() -> String {
+    if !isBgTaskRegistered { return "notInInfoPlist" }
+    if !isRefreshEnabled { return "disabledByApp" }
+    switch UIApplication.shared.backgroundRefreshStatus {
+    case .available: return "available"
+    case .denied: return "denied"
+    case .restricted: return "restricted"
+    @unknown default: return "unknown"
+    }
+  }
   private static let refreshEnabledKey = "foreground_task_everywhere.iosBackgroundRefreshEnabled"
 
   /// Off for apps that only need the Android service (upstream PR #402).

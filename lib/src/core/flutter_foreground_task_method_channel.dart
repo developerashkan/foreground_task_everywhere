@@ -9,6 +9,7 @@ import 'package:flutter/widgets.dart';
 import 'package:platform/platform.dart';
 
 import 'flutter_foreground_task_platform_interface.dart';
+import 'models/background_capabilities.dart';
 import 'models/foreground_service_types.dart';
 import 'models/foreground_task_options.dart';
 import 'models/notification_button.dart';
@@ -17,6 +18,8 @@ import 'models/notification_icon.dart';
 import 'models/notification_options.dart';
 import 'models/notification_permission.dart';
 import 'models/service_options.dart';
+import 'models/service_stop.dart';
+import 'run_journal.dart';
 import 'task_handler.dart';
 
 /// An implementation of [FlutterForegroundTaskPlatform] that uses method channels.
@@ -140,13 +143,17 @@ class MethodChannelFlutterForegroundTask extends FlutterForegroundTaskPlatform {
     switch (call.method) {
       case 'onStart':
         final TaskStarter starter = TaskStarter.fromIndex(call.arguments);
+        await RunJournal.begin();
         await handler.onStart(timestamp, starter);
         break;
       case 'onRepeatEvent':
+        unawaited(RunJournal.alive());
         handler.onRepeatEvent(timestamp);
         break;
       case 'onDestroy':
-        final bool isTimeout = call.arguments ?? false;
+        final (bool isTimeout, ServiceStopReason reason) =
+            RunJournal.parseDestroy(call.arguments);
+        await RunJournal.end(reason);
         await handler.onDestroy(timestamp, isTimeout);
         break;
       case 'onIOSContinuedProcessingExpired':
@@ -340,6 +347,31 @@ class MethodChannelFlutterForegroundTask extends FlutterForegroundTaskPlatform {
     if (!platform.isIOS) return 'unsupported';
     return await mMDChannel.invokeMethod<String>('iOSContinuedProcessingState') ??
         'unsupported';
+  }
+
+  @override
+  Future<BackgroundCapabilities> getBackgroundCapabilities() async {
+    if (platform.isAndroid) {
+      final List<BackgroundLimit> limits = [
+        if (!await isIgnoringBatteryOptimizations) BackgroundLimit.batteryOptimized,
+        if (await isManufacturerBackgroundSettingsAvailable)
+          BackgroundLimit.manufacturerMayStop,
+      ];
+      return BackgroundCapabilities(
+          mode: BackgroundMode.continuous, limits: limits);
+    }
+    if (platform.isIOS) {
+      final String refresh =
+          await mMDChannel.invokeMethod<String>('iOSBackgroundRefreshStatus') ??
+              'unknown';
+      final bool periodic = refresh == 'available';
+      return BackgroundCapabilities(
+        mode: periodic ? BackgroundMode.periodic : BackgroundMode.none,
+        continuedProcessing: await iOSContinuedProcessingState != 'unsupported',
+        limits: [if (!periodic) BackgroundLimit.backgroundRefreshOff],
+      );
+    }
+    return super.getBackgroundCapabilities();
   }
 
   @override

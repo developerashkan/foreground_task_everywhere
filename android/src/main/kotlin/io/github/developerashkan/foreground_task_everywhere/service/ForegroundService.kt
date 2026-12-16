@@ -167,6 +167,10 @@ class ForegroundService : Service() {
 
     private var isTimeout: Boolean = false
 
+    // Why the service stops, for the task's run journal ("appTerminated" when
+    // the user removed the app from recent apps with stopWithTask).
+    private var stopReason: String? = null
+
     override fun onCreate() {
         super.onCreate()
         instance = this
@@ -174,6 +178,7 @@ class ForegroundService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         isTimeout = false
+        stopReason = null
         loadDataFromPreferences()
 
         val prefs = getSharedPreferences(PrefsKey.FOREGROUND_TASK_OPTIONS_PREFS, Context.MODE_PRIVATE)
@@ -264,7 +269,7 @@ class ForegroundService : Service() {
         TrackVisibilityUtils.uninstall()
         Log.d(TAG, "onDestroy")
         val isTimeout = this.isTimeout
-        destroyForegroundTask(isTimeout)
+        destroyForegroundTask(isTimeout, stopReason)
         stopForegroundService()
         if (instance === this) instance = null
 
@@ -289,6 +294,7 @@ class ForegroundService : Service() {
     override fun onTaskRemoved(rootIntent: Intent?) {
         super.onTaskRemoved(rootIntent)
         if (ForegroundServiceUtils.isSetStopWithTaskFlag(this)) {
+            stopReason = "appTerminated"
             stopSelf()
         } else {
             RestartReceiver.setRestartAlarm(this, 1000)
@@ -649,8 +655,8 @@ class ForegroundService : Service() {
         task?.update(taskEventAction = foregroundTaskOptions.eventAction)
     }
 
-    private fun destroyForegroundTask(isTimeout: Boolean = false) {
-        task?.destroy(isTimeout)
+    private fun destroyForegroundTask(isTimeout: Boolean = false, reason: String? = null) {
+        task?.destroy(isTimeout, reason)
         task = null
     }
 

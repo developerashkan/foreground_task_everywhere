@@ -6,6 +6,8 @@ import 'package:foreground_task_everywhere/foreground_task_everywhere_platform_i
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foreground_task_everywhere/foreground_task_everywhere.dart';
 import 'package:foreground_task_everywhere/src/native_bridge.dart';
+import 'package:foreground_task_everywhere/src/core/run_journal.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 // ---------------------------------------------------------------- task side
 // These run in the task isolate. They report back with sendDataToMain.
@@ -171,6 +173,7 @@ void main() {
   }
 
   setUp(() {
+    SharedPreferences.setMockInitialValues({});
     FlutterForegroundTask.resetStatic();
     bridge = FakeBridge();
     platform = ForegroundTaskDesktop(bridge: bridge);
@@ -351,6 +354,57 @@ void main() {
     );
     await restarted;
     expect(platform.hasTask, isTrue);
+  });
+
+  test('a crash is noted as killed, a stop as stopped', () async {
+    initService(ForegroundTaskEventAction.nothing());
+    expect(await FlutterForegroundTask.getLastStop(), isNull);
+    final Future<void> restarted = waitFor('start:system');
+    await FlutterForegroundTask.startService(
+      notificationTitle: 't',
+      notificationText: 't',
+      callback: crashCallback,
+    );
+    await restarted;
+    final ServiceStopInfo? crashed = await FlutterForegroundTask.getLastStop();
+    expect(crashed?.reason, ServiceStopReason.killed, reason: '$crashed');
+    expect(crashed?.startedAt, isNotNull);
+
+    await FlutterForegroundTask.stopService();
+    final ServiceStopInfo? stopped = await FlutterForegroundTask.getLastStop();
+    expect(stopped?.reason, ServiceStopReason.stopped, reason: '$stopped');
+  });
+
+  test('a run left noted while no service runs was killed', () async {
+    final int t = DateTime(2026, 1, 2, 3, 4).millisecondsSinceEpoch;
+    SharedPreferences.setMockInitialValues({
+      'foreground_task_everywhere.journal.run':
+          '{"startedAt": ${t - 60000}, "aliveAt": $t}',
+    });
+    final ServiceStopInfo? info = await FlutterForegroundTask.getLastStop();
+    expect(info?.reason, ServiceStopReason.killed);
+    expect(info?.time, DateTime.fromMillisecondsSinceEpoch(t),
+        reason: 'the last time it was seen alive');
+    expect(info?.startedAt, DateTime.fromMillisecondsSinceEpoch(t - 60000));
+  });
+
+  test('onDestroy arguments: old bool and the map with a reason', () {
+    expect(RunJournal.parseDestroy(null), (false, ServiceStopReason.stopped));
+    expect(RunJournal.parseDestroy(true), (true, ServiceStopReason.timeout));
+    expect(
+      RunJournal.parseDestroy({'isTimeout': false, 'reason': 'appTerminated'}),
+      (false, ServiceStopReason.appTerminated),
+    );
+    expect(RunJournal.parseDestroy({'isTimeout': true}),
+        (true, ServiceStopReason.timeout));
+  });
+
+  test('desktop: background work is continuous', () async {
+    final BackgroundCapabilities c =
+        await FlutterForegroundTask.getBackgroundCapabilities();
+    expect(c.mode, BackgroundMode.continuous);
+    expect(c.limits, isEmpty);
+    expect(c.isContinuous, isTrue);
   });
 
   test('updateService changes the event action of a running task', () async {

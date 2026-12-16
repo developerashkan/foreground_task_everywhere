@@ -16,6 +16,7 @@ Every platform is tested in CI on every commit: Android 10, 14, 15, 16 and 17 em
 - **Open bugs of `flutter_foreground_task` fixed.** 23 problems behind 40 issues and pull requests, from the start/stop crash, the Android 15 time limit and Google Play rejections to iOS background refresh that never ran Dart code, `onDestroy` cut off on iOS and notification buttons that did nothing, each with a test on Android emulators or the iOS simulator. See the table below.
 - **iOS that really runs your code in the background.** Background refresh now runs `onRepeatEvent` (and starts the task again if iOS had ended the app), `onDestroy` gets time to finish, and on iOS 26 `startIOSContinuedProcessing` keeps working in the background with a progress banner, the closest iOS has to a foreground service.
 - **More from the notification.** A progress bar (`NotificationProgress`, with the Android 16 progress style, the taskbar on Windows and the Dock on macOS), sound that works, buttons that always arrive, a notification you can hide and show while the service runs, and real system notifications on desktop.
+- **Built for the day the OS kills your task.** `getLastStop()` tells you how the last run ended (stopped, timed out, app closed, or killed without `onDestroy`), so a killed upload resumes from its checkpoint instead of starting over, and `getBackgroundCapabilities()` tells you what this device really allows (continuous, now and then, or only while open, and what can stop it). The kill case is tested by killing the app with `kill -9` on Android emulators in CI.
 - **Made for apps that must stay connected**, such as a watch, Bluetooth or sensor companion: the service survives the Android 15 `dataSync` limit, manufacturer battery killers can be handled, and there is a guide (see "Staying connected").
 - **Same API, one dependency.** Change the import and two lines of native setup; data saved with `saveData` is kept.
 
@@ -264,6 +265,57 @@ ForegroundTaskDesktop.configure(const DesktopTaskOptions(
 
 `notificationProgress` works on desktop too: the bar is shown on the taskbar button (Windows) or the Dock icon (macOS), and the percentage in the tray / menu bar tooltip and menu (all three).
 
+### When the task is killed: checkpoint and resume
+
+Starting the task is the easy part. What decides whether it works in production is what happens when the task is killed halfway through: by the OS when memory runs out, by a phone maker's battery manager, by "Force stop", or by the user swiping the app away on iOS. Then `onDestroy` does not run (or gets a few seconds at most), so:
+
+1. **Save progress as you go**, not only in `onDestroy`.
+2. **Make each step safe to repeat** (idempotent): an upload chunk that is sent twice must not be stored twice, for example by sending its offset or an id the server checks.
+3. **At start, ask how the last run ended** and resume from the checkpoint.
+
+```dart
+class UploadHandler extends TaskHandler {
+  int _offset = 0;
+
+  @override
+  Future<void> onStart(DateTime timestamp, TaskStarter starter) async {
+    final ServiceStopInfo? last = await FlutterForegroundTask.getLastStop();
+    // After a kill (or a restart by the system), pick up where the last run
+    // got to. The server ignores chunks it already has.
+    _offset = await FlutterForegroundTask.getData<int>(key: 'upload.offset') ?? 0;
+    if (last?.reason == ServiceStopReason.killed) {
+      // e.g. log it, or check with the server what it really received
+    }
+  }
+
+  @override
+  void onRepeatEvent(DateTime timestamp) async {
+    final int sent = await uploadChunk(from: _offset); // idempotent per offset
+    _offset += sent;
+    await FlutterForegroundTask.saveData(key: 'upload.offset', value: _offset);
+  }
+
+  @override
+  Future<void> onDestroy(DateTime timestamp, bool isTimeout) async {}
+}
+```
+
+`getLastStop()` gives the reason and when it happened: `stopped` (`stopService`), `timeout` (an Android time limit), `appTerminated` (swiped away on iOS, removed from recent apps on Android with `stopWithTask`; `onDestroy` ran) or `killed` (no `onDestroy`; the time is the last moment the task was seen running). The UI can call it too, for example to show "the upload was interrupted".
+
+To plan for less instead of assuming every platform is Android, ask the device:
+
+```dart
+final BackgroundCapabilities c = await FlutterForegroundTask.getBackgroundCapabilities();
+if (c.limits.contains(BackgroundLimit.manufacturerMayStop)) {
+  // Explain, then: FlutterForegroundTask.openManufacturerBackgroundSettings();
+}
+if (c.mode != BackgroundMode.continuous && c.continuedProcessing) {
+  // iOS 26: start the upload with startIOSContinuedProcessing while on screen.
+}
+```
+
+Test it the way it fails: kill the app while it works (`adb shell am kill` does not touch a foreground service; use `adb shell kill -9 <pid>`, or swipe the app away on iOS) and check that the next run resumes.
+
 ### After launch at login
 
 The task does not resume by itself after a restart. Your app starts with a flag, and you can start the service again:
@@ -295,7 +347,10 @@ A foreground service is an Android concept. iOS and the desktop systems have no 
 | `autoRunOnBoot` | restarts the service | – | launch at login (`HKCU\…\Run`) | launch at login (`SMAppService`, macOS 13+) | launch at login (XDG autostart) |
 | `wasLaunchedAtLogin` | – | – | ✅ | ❌ always `false` | ✅ |
 | Task restarted if it crashes (`allowAutoRestart`) | ✅ | – | ✅ up to 5 times | ✅ up to 5 times | ✅ up to 5 times |
-| Survives the app being quit or killed | partly | started again by background refresh | ❌ | ❌ | ❌ |
+| Survives the app being quit or killed | partly | started again by background refresh if iOS ended the app, not after a force-quit | ❌ | ❌ | ❌ |
+| Swiped away / force-quit by the user | keeps running (stops with `stopWithTask`) | ends; `onDestroy` gets about 3 s; no background launch until the user opens the app again | – | – | – |
+| `getBackgroundCapabilities()` | continuous, with this phone's limits | periodic, or none when refresh is off; continued processing on iOS 26 | continuous | continuous | continuous |
+| `getLastStop()` | ✅ | ✅ | ✅ | ✅ | ✅ |
 | System notification | ✅ | ✅ | ✅ with `showSystemNotification` | ✅ with `showSystemNotification` (with buttons) | ✅ with `showSystemNotification` (with buttons, libnotify) |
 
 ¹ Only when the panel indicator is available (see Install).
@@ -319,6 +374,7 @@ The task lives as long as your app's process. It is **not** a Windows service or
 - **Windows:** tested on Windows Server 2022 with the integration test and the example app (debug and release), and in CI on `windows-latest`.
 - **macOS:** the integration test passes in CI on `macos-latest` (Apple silicon) and `macos-15-intel`.
 - **Linux:** the integration test passes in CI on `ubuntu-latest` under Xvfb.
+- The kill case runs in CI on every Android emulator: the app is killed with `kill -9` while the task works, and the next launch must see `killed` and resume from the checkpoint. On iOS the simulator test covers the swipe-away (`appTerminated`) and iOS ending the app in the background (`killed`).
 - Desktop system notifications and progress are checked in CI by reading back what the native side showed; clicking a real notification was not tried by hand.
 - Clicking the real tray icon and menu was tested by hand on Windows only. The manufacturer settings screens (Xiaomi, Samsung...) were not tested on those phones.
 - **Web is not supported, on purpose.** A browser tab cannot keep work running after it is closed, hidden tabs are throttled to about one timer per minute, and there is no persistent indicator. A "foreground task" on the web would promise something the browser does not allow.

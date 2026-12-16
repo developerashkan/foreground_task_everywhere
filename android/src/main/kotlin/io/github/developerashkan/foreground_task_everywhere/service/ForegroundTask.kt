@@ -198,7 +198,7 @@ class ForegroundTask(
         }
     }
 
-    fun destroy(isTimeout: Boolean) {
+    fun destroy(isTimeout: Boolean, reason: String? = null) {
         runIfNotDestroyed {
             stopRepeatTask()
             handler.removeCallbacks(startWatchdog)
@@ -210,7 +210,11 @@ class ForegroundTask(
                 taskLifecycleListener.onEngineWillDestroy()
                 destroyEngine()
             } else {
-                backgroundChannel.invokeMethod(ACTION_TASK_DESTROY, isTimeout) {
+                val args = mapOf(
+                    "isTimeout" to isTimeout,
+                    "reason" to (reason ?: if (isTimeout) "timeout" else "stopped"),
+                )
+                backgroundChannel.invokeMethod(ACTION_TASK_DESTROY, args) {
                     destroyEngine()
                 }
                 // If onDestroy never answers (it threw, hangs or the isolate is

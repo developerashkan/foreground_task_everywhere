@@ -185,7 +185,7 @@ class ForegroundTask {
   /// Destroys the task. [completion] is called once Dart's onDestroy has
   /// finished and the engine is gone, or after 5 seconds at the latest: an
   /// onDestroy that never answers must not keep the engine alive.
-  func destroy(completion: (() -> Void)? = nil) {
+  func destroy(reason: String = "stopped", completion: (() -> Void)? = nil) {
     if isDestroyed {
       completion?()
       return
@@ -207,7 +207,8 @@ class ForegroundTask {
         self.destroyEngine()
         completion?()
       }
-      backgroundChannel?.invokeMethod(ACTION_TASK_DESTROY, arguments: nil) { _ in finish() }
+      let args: [String: Any] = ["isTimeout": false, "reason": reason]
+      backgroundChannel?.invokeMethod(ACTION_TASK_DESTROY, arguments: args) { _ in finish() }
       DispatchQueue.main.asyncAfter(deadline: .now() + 5) { finish() }
       taskLifecycleListener.onTaskDestroy()
       taskLifecycleListener.onEngineWillDestroy()

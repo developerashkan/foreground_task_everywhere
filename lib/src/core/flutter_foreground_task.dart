@@ -10,7 +10,10 @@ import 'errors/service_already_started_exception.dart';
 import 'errors/service_not_initialized_exception.dart';
 import 'errors/service_not_started_exception.dart';
 import 'errors/service_timeout_exception.dart';
+import 'models/background_capabilities.dart';
 import 'models/foreground_service_types.dart';
+import 'models/service_stop.dart';
+import 'run_journal.dart';
 import 'models/foreground_task_options.dart';
 import 'models/notification_button.dart';
 import 'models/notification_progress.dart';
@@ -25,7 +28,9 @@ export 'errors/service_already_started_exception.dart';
 export 'errors/service_not_initialized_exception.dart';
 export 'errors/service_not_started_exception.dart';
 export 'errors/service_timeout_exception.dart';
+export 'models/background_capabilities.dart';
 export 'models/foreground_service_types.dart';
+export 'models/service_stop.dart';
 export 'models/foreground_task_event_action.dart';
 export 'models/foreground_task_options.dart';
 export 'models/notification_button.dart';
@@ -234,6 +239,34 @@ class FlutterForegroundTask {
 
   /// Returns whether the foreground service is running.
   static Future<bool> get isRunningService => _platform.isRunningService;
+
+  /// How the last run of the task ended, or null if no run has ended yet
+  /// (or the app never ran a task with a callback).
+  ///
+  /// Use it at start, in the app or in [TaskHandler.onStart], to decide what
+  /// to do with work that was in progress: after [ServiceStopReason.killed],
+  /// `onDestroy` did not run, so resume from the last checkpoint the task
+  /// saved (and make the work safe to repeat) instead of starting over.
+  ///
+  /// Only runs that have a task callback are noted.
+  static Future<ServiceStopInfo?> getLastStop() async {
+    bool running = false;
+    try {
+      running = await isRunningService;
+    } catch (_) {}
+    return RunJournal.lastStop(running: running);
+  }
+
+  /// What background work this device allows now: whether the task runs
+  /// without a break (Android, desktop), now and then (iOS background
+  /// refresh) or only while the app is open, and what can stop or delay it
+  /// here (battery optimization, a phone maker's battery manager, background
+  /// refresh turned off).
+  ///
+  /// Use it to tell the user what to change, or to plan for less, instead of
+  /// assuming every platform works like an Android foreground service.
+  static Future<BackgroundCapabilities> getBackgroundCapabilities() =>
+      _platform.getBackgroundCapabilities();
 
   /// Set up the task handler and start the foreground task.
   ///

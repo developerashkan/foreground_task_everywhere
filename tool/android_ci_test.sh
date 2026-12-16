@@ -74,4 +74,32 @@ for t in $FILES; do
     status=1
   fi
 done
+# The kill test: phase a leaves a task working, this kills the process with
+# kill -9 (no onDestroy, like the OS or a battery manager), phase b checks the
+# next launch sees "killed" and can resume.
+kill_test() {
+  t=integration_test/android_kill_test.dart
+  adb logcat -c
+  flutter test "$t" -d emulator-5554 --no-uninstall --dart-define=ANDROID_API=$API --dart-define=KILL_PHASE=a > kill_a.log 2>&1 &
+  job=$!
+  ready=0
+  for i in $(seq 1 360); do
+    if adb logcat -d -s flutter | grep -q FTE_KILL_ME; then ready=1; break; fi
+    kill -0 $job 2>/dev/null || break
+    sleep 1
+  done
+  pid=$(adb shell pidof $PKG | tr -d '\r')
+  if [ $ready -ne 1 ] || [ -z "$pid" ]; then
+    echo "kill test: the task did not get to work"; cat kill_a.log
+    kill $job 2>/dev/null; return 1
+  fi
+  echo "kill -9 $pid while the task works"
+  adb shell kill -9 "$pid"
+  for i in $(seq 1 120); do kill -0 $job 2>/dev/null || break; sleep 1; done
+  kill $job 2>/dev/null; wait $job 2>/dev/null
+  sleep 3
+  flutter test "$t" -d emulator-5554 --dart-define=ANDROID_API=$API --dart-define=KILL_PHASE=b
+}
+kill_test || { echo "::warning::kill test failed; running it again"; kill_test || status=1; }
+
 exit $status

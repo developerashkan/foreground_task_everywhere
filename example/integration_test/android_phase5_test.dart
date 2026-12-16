@@ -101,4 +101,15 @@ void main() {
     expect(opened, isFalse, reason: '$info');
     expect(info['launchUsedNotification'], isTrue, reason: '$info');
   }, skip: !android || androidApi < 29, timeout: const Timeout(Duration(minutes: 2)));
+
+  testWidgets('capabilities: continuous, with the limits this device has',
+      (tester) async {
+    final BackgroundCapabilities c =
+        await FlutterForegroundTask.getBackgroundCapabilities();
+    expect(c.mode, BackgroundMode.continuous, reason: '$c');
+    expect(c.limits.contains(BackgroundLimit.batteryOptimized),
+        !await FlutterForegroundTask.isIgnoringBatteryOptimizations);
+    // The emulator is no Xiaomi or Huawei.
+    expect(c.limits, isNot(contains(BackgroundLimit.manufacturerMayStop)));
+  }, skip: !android);
 }

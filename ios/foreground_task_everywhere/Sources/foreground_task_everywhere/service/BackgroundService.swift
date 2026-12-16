@@ -217,7 +217,7 @@ class BackgroundService: NSObject {
     isRunningService = false
     ContinuedProcessing.shared.finish(success: false)
     if let task = task {
-      task.destroy(completion: completion)
+      task.destroy(reason: "appTerminated", completion: completion)
     } else {
       completion()
     }

@@ -86,12 +86,24 @@ void main() {
     await restarted;
     await repeat;
     expect(await FlutterForegroundTask.isRunningService, isTrue);
+    // The run iOS ended never got onDestroy: it is known as killed.
+    final ServiceStopInfo? last = await FlutterForegroundTask.getLastStop();
+    expect(last?.reason, ServiceStopReason.killed, reason: '$last');
   }, skip: !ios, timeout: const Timeout(Duration(minutes: 2)));
 
   testWidgets('background refresh can be turned off (PR #402)', (tester) async {
     await start();
+    final BackgroundCapabilities on =
+        await FlutterForegroundTask.getBackgroundCapabilities();
+    expect(on.mode == BackgroundMode.periodic ||
+        on.limits.contains(BackgroundLimit.backgroundRefreshOff), isTrue,
+        reason: '$on');
     await FlutterForegroundTask.setIOSBackgroundRefreshEnabled(false);
     expect(await FlutterForegroundTask.isIOSBackgroundRefreshEnabled, isFalse);
+    final BackgroundCapabilities off =
+        await FlutterForegroundTask.getBackgroundCapabilities();
+    expect(off.mode, BackgroundMode.none, reason: '$off');
+    expect(off.limits, contains(BackgroundLimit.backgroundRefreshOff));
     bool repeated = false;
     final StreamSubscription<Object> sub = events.stream.listen((e) {
       if (e == 'repeat') repeated = true;
@@ -114,6 +126,8 @@ void main() {
     await destroyed;
     expect(watch.elapsed, lessThan(const Duration(milliseconds: 3600)));
     expect(await FlutterForegroundTask.isRunningService, isFalse);
+    final ServiceStopInfo? last = await FlutterForegroundTask.getLastStop();
+    expect(last?.reason, ServiceStopReason.appTerminated, reason: '$last');
   }, skip: !ios, timeout: const Timeout(Duration(minutes: 2)));
 
   testWidgets('continued processing reports why it cannot start, or starts '
