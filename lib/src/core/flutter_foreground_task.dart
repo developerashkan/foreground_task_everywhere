@@ -1,12 +1,12 @@
 import 'dart:async';
-import 'dart:isolate';
-import 'dart:ui';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'flutter_foreground_task_platform_interface.dart';
+import 'port/main_port_io.dart'
+    if (dart.library.js_interop) 'port/main_port_web.dart';
 import 'errors/service_already_started_exception.dart';
 import 'errors/service_not_initialized_exception.dart';
 import 'errors/service_not_started_exception.dart';
@@ -83,10 +83,8 @@ class FlutterForegroundTask {
     isInitialized = false;
     skipServiceResponseCheck = false;
 
-    receivePort?.close();
-    receivePort = null;
-    streamSubscription?.cancel();
-    streamSubscription = null;
+    _mainPort?.close();
+    _mainPort = null;
     dataCallbacks.clear();
   }
 
@@ -280,11 +278,12 @@ class FlutterForegroundTask {
 
   // =================== Communication ===================
 
+  /// The open port from [initCommunicationPort] (an internal type: the web
+  /// build has no `dart:isolate`).
   @visibleForTesting
-  static ReceivePort? receivePort;
+  static Object? get receivePort => _mainPort;
 
-  @visibleForTesting
-  static StreamSubscription? streamSubscription;
+  static MainPort? _mainPort;
 
   @visibleForTesting
   static final List<DataCallback> dataCallbacks = [];
@@ -293,20 +292,14 @@ class FlutterForegroundTask {
   static void initCommunicationPort() {
     // The web has one isolate: sendDataToMain calls the callbacks directly.
     if (kIsWeb) return;
-    final ReceivePort newReceivePort = ReceivePort();
-    final SendPort newSendPort = newReceivePort.sendPort;
-
-    IsolateNameServer.removePortNameMapping(_kPortName);
-    if (IsolateNameServer.registerPortWithName(newSendPort, _kPortName)) {
-      streamSubscription?.cancel();
-      receivePort?.close();
-
-      receivePort = newReceivePort;
-      streamSubscription = receivePort?.listen((data) {
-        for (final DataCallback callback in dataCallbacks.toList()) {
-          callback.call(data);
-        }
-      });
+    final MainPort? port = MainPort.open(_kPortName, (Object data) {
+      for (final DataCallback callback in dataCallbacks.toList()) {
+        callback.call(data);
+      }
+    });
+    if (port != null) {
+      _mainPort?.close();
+      _mainPort = port;
     }
   }
 
@@ -338,10 +331,7 @@ class FlutterForegroundTask {
       }
       return true;
     }
-    final SendPort? sendPort = IsolateNameServer.lookupPortByName(_kPortName);
-    if (sendPort == null) return false;
-    sendPort.send(data);
-    return true;
+    return MainPort.send(_kPortName, data);
   }
 
   // ====================== Storage ======================
@@ -521,16 +511,22 @@ class FlutterForegroundTask {
   /// Needs `<bundle id>.foreground_task_everywhere.continued.*` in
   /// BGTaskSchedulerPermittedIdentifiers. Returns null when iOS accepted the
   /// request, or why it did not (older iOS, missing Info.plist entry, ...).
-  static Future<String?> startIOSContinuedProcessing(
-          {required String title, required String subtitle}) =>
-      _platform.startIOSContinuedProcessing(title: title, subtitle: subtitle);
+  static Future<String?> startIOSContinuedProcessing({
+    required String title,
+    required String subtitle,
+  }) => _platform.startIOSContinuedProcessing(title: title, subtitle: subtitle);
 
   /// iOS 26+: [progress] from 0 to 1, and an optional new title or subtitle
   /// for the banner. Can be called from the TaskHandler.
-  static Future<void> updateIOSContinuedProcessing(
-          {double? progress, String? title, String? subtitle}) =>
-      _platform.updateIOSContinuedProcessing(
-          progress: progress, title: title, subtitle: subtitle);
+  static Future<void> updateIOSContinuedProcessing({
+    double? progress,
+    String? title,
+    String? subtitle,
+  }) => _platform.updateIOSContinuedProcessing(
+    progress: progress,
+    title: title,
+    subtitle: subtitle,
+  );
 
   /// iOS 26+: tells iOS the work is done (or failed, with [success] false).
   static Future<void> stopIOSContinuedProcessing({bool success = true}) =>
@@ -546,8 +542,9 @@ class FlutterForegroundTask {
   /// [afterProcessEnd], first forgets the running task, as if iOS had ended
   /// the app. Returns once onRepeatEvent has run.
   @visibleForTesting
-  static Future<bool> debugSimulateIOSAppRefresh({bool afterProcessEnd = false}) =>
-      _platform.debugSimulateIOSAppRefresh(afterProcessEnd: afterProcessEnd);
+  static Future<bool> debugSimulateIOSAppRefresh({
+    bool afterProcessEnd = false,
+  }) => _platform.debugSimulateIOSAppRefresh(afterProcessEnd: afterProcessEnd);
 
   /// iOS, for tests: does what the app does when iOS ends it while the
   /// service runs. Returns once onDestroy has finished (at most 3 s).

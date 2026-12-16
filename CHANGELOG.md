@@ -1,3 +1,9 @@
+## 0.5.1
+
+* Web: the package is now WebAssembly-ready (`flutter build web --wasm`). The public libraries no longer import `dart:isolate` on the web: the UI's data port and the desktop class (`ForegroundTaskDesktop`, a stand-in that does nothing on the web) are picked by conditional imports. Checked with a `--wasm` build running in Chrome.
+* `FlutterForegroundTask.receivePort` (`@visibleForTesting`) is now an `Object?`, and `streamSubscription` is gone; they were internals of `initCommunicationPort`.
+* Shorter package description.
+
 ## 0.5.0
 
 * Web: the task now runs on the web while the page is open, instead of every call throwing. The `TaskHandler` runs in the page; repeat events come from a small Web Worker, so a background tab keeps getting them; a Web Lock keeps Chromium from freezing the tab while the service runs; the notification is a browser notification when the user allowed them (no buttons); closing the tab calls `onDestroy` (not waited for) and is noted as `appTerminated`. Nothing runs after the tab is closed, and `getBackgroundCapabilities()` says so (`BackgroundMode.none`). Tested in Chrome in CI.

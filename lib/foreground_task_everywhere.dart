@@ -9,5 +9,8 @@ library;
 export 'src/core/flutter_foreground_task.dart';
 
 export 'src/desktop_task_options.dart';
+// The desktop implementation runs the task in an isolate; web builds get a
+// stand-in without `dart:isolate`.
 export 'src/foreground_task_everywhere_platform.dart'
+    if (dart.library.js_interop) 'src/desktop_web.dart'
     show ForegroundTaskDesktop;

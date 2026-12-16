@@ -127,7 +127,6 @@ void main() {
     test('initCommunicationPort', () {
       FlutterForegroundTask.initCommunicationPort();
       expect(FlutterForegroundTask.receivePort, isNotNull);
-      expect(FlutterForegroundTask.streamSubscription, isNotNull);
       expect(FlutterForegroundTask.dataCallbacks, isEmpty);
     });
 

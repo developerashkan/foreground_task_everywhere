@@ -211,7 +211,7 @@ Data saved with `saveData` is kept.
 
 ### Web
 
-Nothing to set up. To show the notification, ask for permission first with `FlutterForegroundTask.requestNotificationPermission()` (browsers only allow that after a click). See what the web can and cannot do in "What each platform really does".
+Nothing to set up; it also builds with `--wasm`. To show the notification, ask for permission first with `FlutterForegroundTask.requestNotificationPermission()` (browsers only allow that after a click). See what the web can and cannot do in "What each platform really does".
 
 ### Linux
 
