@@ -84,6 +84,10 @@ for t in $FILES; do
   elif [ $r -eq 2 ]; then
     echo "::warning::$t hung on the emulator; running it again"
     run_file "$t" || status=1
+  elif grep -q "Failed to start Dart Development Service" run.log; then
+    # The tool could not start; no test ran.
+    echo "::warning::$t: the Dart Development Service did not start; running it again"
+    run_file "$t" || status=1
   elif [ $r -ne 0 ]; then
     status=1
   fi
