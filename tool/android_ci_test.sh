@@ -80,11 +80,13 @@ done
 kill_test() {
   t=integration_test/android_kill_test.dart
   adb logcat -c
-  flutter test "$t" -d emulator-5554 --no-uninstall --dart-define=ANDROID_API=$API --dart-define=KILL_PHASE=a > kill_a.log 2>&1 &
+  flutter test "$t" -d emulator-5554 --no-uninstall --reporter expanded --dart-define=ANDROID_API=$API --dart-define=KILL_PHASE=a > kill_a.log 2>&1 &
   job=$!
   ready=0
   for i in $(seq 1 360); do
-    if adb logcat -d -s flutter | grep -q FTE_KILL_ME; then ready=1; break; fi
+    # print() of an integration test goes to the flutter tool's output (live
+    # with the expanded reporter), not always to logcat: look at both.
+    if grep -q FTE_KILL_ME kill_a.log || adb logcat -d | grep -q FTE_KILL_ME; then ready=1; break; fi
     kill -0 $job 2>/dev/null || break
     sleep 1
   done

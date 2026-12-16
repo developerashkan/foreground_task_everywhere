@@ -64,6 +64,20 @@ onmessage = (e) => {
   /// For tests: whether a Web Lock is held for the running service.
   bool get debugHoldsLock => _lockRelease != null;
 
+  /// For tests: "worker" or "timer", where the repeat events come from.
+  String? debugTickSource;
+
+  /// For tests: what happened, in order.
+  final List<String> debugLog = [];
+
+  void _log(String s) {
+    debugLog.add(s);
+    if (debugLog.length > 200) debugLog.removeAt(0);
+  }
+
+  Timer? _workerWatchdog;
+  int _workerTicks = 0;
+
   // ====================== Service ======================
 
   @override
@@ -153,7 +167,9 @@ onmessage = (e) => {
   // ====================== Task ======================
 
   Future<void> _startTask(Function callback, TaskStarter starter) async {
+    _log('startTask');
     await RunJournal.begin();
+    _log('journal begun');
     _handler = null;
     _started = false;
     _waitingForHandler = true;
@@ -165,6 +181,7 @@ onmessage = (e) => {
       dev.log('The task callback threw: $e\n$s', name: 'foreground_task_everywhere');
     }
     final TaskHandler? handler = _handler;
+    _log(handler == null ? 'no handler after the callback' : 'handler attached');
     if (handler != null) await _onAttached(handler, starter);
   }
 
@@ -181,6 +198,7 @@ onmessage = (e) => {
 
   Future<void> _onAttached(TaskHandler handler, TaskStarter starter) async {
     await _guard(() => handler.onStart(DateTime.timestamp(), starter));
+    _log('onStart done');
     if (!identical(_handler, handler)) return;
     _started = true;
     _schedule();
@@ -200,11 +218,30 @@ onmessage = (e) => {
       final int ms = (_action['taskEventInterval'] as int? ?? 5000).clamp(1, 1 << 30);
       final web.Worker? worker = _startWorker();
       if (worker != null) {
+        debugTickSource = 'worker';
+        _workerTicks = 0;
         worker.postMessage(ms.toJS);
+        // A worker can be refused without an exception (a Content Security
+        // Policy without worker-src blob:, a sandboxed frame): if it has not
+        // ticked by then, use a page timer instead of going silent.
+        _workerWatchdog = Timer(Duration(milliseconds: ms * 3 + 1000), () {
+          if (_workerTicks == 0 && _handler != null) _useTimer(ms, 'no tick from the worker');
+        });
       } else {
-        _fallbackTimer = Timer.periodic(Duration(milliseconds: ms), (_) => _tick());
+        _useTimer(ms, 'no worker');
       }
     }
+  }
+
+  void _useTimer(int ms, String why) {
+    _log('page timer: $why');
+    debugTickSource = 'timer';
+    _workerWatchdog?.cancel();
+    _workerWatchdog = null;
+    _worker?.terminate();
+    _worker = null;
+    _fallbackTimer?.cancel();
+    _fallbackTimer = Timer.periodic(Duration(milliseconds: ms), (_) => _tick());
   }
 
   void _tick() {
@@ -225,8 +262,17 @@ onmessage = (e) => {
         final String url = web.URL.createObjectURL(blob);
         worker = web.Worker(url.toJS);
         web.URL.revokeObjectURL(url);
-        worker.onmessage = ((web.MessageEvent _) => _tick()).toJS;
+        worker.onmessage = ((web.MessageEvent _) {
+          _workerTicks++;
+          _tick();
+        }).toJS;
+        worker.onerror = ((web.Event e) {
+          _log('worker error: ${e.type}');
+          final int ms = _action['taskEventInterval'] as int? ?? 5000;
+          if (_handler != null) _useTimer(ms.clamp(1, 1 << 30), 'worker error');
+        }).toJS;
         _worker = worker;
+        _log('worker created');
       }
       return worker;
     } catch (e) {
@@ -239,6 +285,8 @@ onmessage = (e) => {
   }
 
   void _stopTicks() {
+    _workerWatchdog?.cancel();
+    _workerWatchdog = null;
     _fallbackTimer?.cancel();
     _fallbackTimer = null;
     _worker?.postMessage(0.toJS);

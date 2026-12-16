@@ -40,7 +40,8 @@ void main() {
 
   Future<void> waitFor(String e) => events.stream
       .firstWhere((x) => '$x' == e)
-      .timeout(const Duration(seconds: 10));
+      .timeout(const Duration(seconds: 10),
+          onTimeout: () => fail('no "$e"; log: ${platform.debugLog}'));
 
   void init(ForegroundTaskEventAction action) => FlutterForegroundTask.init(
         androidNotificationOptions:
@@ -83,6 +84,9 @@ void main() {
     await waitFor('repeat');
     await waitFor('repeat');
     expect(platform.debugHoldsLock, isTrue);
+    // ignore: avoid_print
+    print('repeat events came from: ${platform.debugTickSource} '
+        '${platform.debugLog}');
     expect(platform.debugNotificationTitle, 'Sync (25%)');
 
     final Future<void> echo = waitFor('echo:{a: 1}');
