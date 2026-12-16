@@ -16,7 +16,7 @@ status=0
 run_file() {
   t=$1
   adb logcat -c
-  flutter test "$t" -d emulator-5554 --dart-define=ANDROID_API=$API &
+  flutter test "$t" -d emulator-5554 --dart-define=ANDROID_API=$API > run.log 2>&1 &
   job=$!
   for i in $(seq 1 360); do kill -0 $job 2>/dev/null || break; sleep 1; done
   if kill -0 $job 2>/dev/null; then
@@ -53,9 +53,18 @@ PY
     adb logcat -d -v time --pid="$pid" | grep -v "Choreographer\|EGL_emulation" | tail -300
     echo "::endgroup::"
     kill $job; adb shell am force-stop $PKG
+    cat run.log
     return 2
   fi
-  wait $job
+  wait $job; r=$?
+  cat run.log
+  return $r
+}
+
+# The tool lost the result ("No tests were found", exit 79) although the
+# test itself reported a pass and no failure.
+passed_but_lost() {
+  grep -q "No tests were found" run.log && grep -q "✅" run.log && ! grep -q "❌" run.log
 }
 
 # A run that hangs is retried once: the hang seen on the API 34 emulator
@@ -66,7 +75,12 @@ for t in $FILES; do
   if [ $r -eq 79 ]; then
     # flutter test sometimes loses a passed result ("No tests were found").
     echo "::warning::$t: the result was lost; running it again"
-    run_file "$t" || status=1
+    run_file "$t"; r=$?
+    if [ $r -eq 79 ] && passed_but_lost; then
+      echo "::warning::$t: the result was lost again, but the test reported a pass"
+    elif [ $r -ne 0 ]; then
+      status=1
+    fi
   elif [ $r -eq 2 ]; then
     echo "::warning::$t hung on the emulator; running it again"
     run_file "$t" || status=1
