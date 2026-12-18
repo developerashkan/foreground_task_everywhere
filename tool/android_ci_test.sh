@@ -118,8 +118,28 @@ kill_test() {
   for i in $(seq 1 120); do kill -0 $job 2>/dev/null || break; sleep 1; done
   kill $job 2>/dev/null; wait $job 2>/dev/null
   sleep 3
-  flutter test "$t" -d emulator-5554 --dart-define=ANDROID_API=$API --dart-define=KILL_PHASE=b
+  kill_phase_b && return 0
+  if grep -q "Failed to start Dart Development Service" kill_b.log; then
+    # The tool did not start and no test ran: the killed run is still there.
+    echo "::warning::kill test: the Dart Development Service did not start; running phase b again"
+    kill_phase_b
+  else
+    return 1
+  fi
 }
-kill_test || { echo "::warning::kill test failed; running it again"; kill_test || status=1; }
+
+kill_phase_b() {
+  flutter test integration_test/android_kill_test.dart -d emulator-5554 --no-uninstall --dart-define=ANDROID_API=$API --dart-define=KILL_PHASE=b > kill_b.log 2>&1
+  r=$?; cat kill_b.log; return $r
+}
+
+# Before trying the kill test again: Android restarts a killed sticky
+# service by itself, so stop the app for a clean phase a.
+kill_test_reset() {
+  adb wait-for-device
+  adb shell am force-stop $PKG
+  sleep 2
+}
+kill_test || { echo "::warning::kill test failed; running it again"; kill_test_reset; kill_test || status=1; }
 
 exit $status
