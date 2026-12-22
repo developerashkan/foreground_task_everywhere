@@ -16,7 +16,8 @@ class RunJournal {
   RunJournal._();
 
   static const String _kRun = 'foreground_task_everywhere.journal.run';
-  static const String _kLastStop = 'foreground_task_everywhere.journal.lastStop';
+  static const String _kLastStop =
+      'foreground_task_everywhere.journal.lastStop';
   static const Duration aliveInterval = Duration(seconds: 30);
 
   static DateTime? _lastAlive;
@@ -31,8 +32,8 @@ class RunJournal {
   /// run, and on iOS a stop must be noted within the ~3 s the app has left,
   /// so they skip it.
   static Future<SharedPreferences> _prefs({bool reload = false}) async {
-    final SharedPreferences prefs =
-        await SharedPreferences.getInstance().timeout(_kTimeout);
+    final SharedPreferences prefs = await SharedPreferences.getInstance()
+        .timeout(_kTimeout);
     if (reload) await prefs.reload().timeout(_kTimeout);
     return prefs;
   }
@@ -53,8 +54,9 @@ class RunJournal {
     return ServiceStopInfo(
       reason: ServiceStopReason.killed,
       time: DateTime.fromMillisecondsSinceEpoch(run['aliveAt'] as int? ?? now),
-      startedAt:
-          started == null ? null : DateTime.fromMillisecondsSinceEpoch(started),
+      startedAt: started == null
+          ? null
+          : DateTime.fromMillisecondsSinceEpoch(started),
     );
   }
 
@@ -65,11 +67,17 @@ class RunJournal {
       final SharedPreferences prefs = await _prefs();
       final Map<String, dynamic>? previous = _readRun(prefs);
       if (previous != null) {
-        await prefs.setString(_kLastStop, jsonEncode(_killed(previous).toJson()));
+        await prefs.setString(
+          _kLastStop,
+          jsonEncode(_killed(previous).toJson()),
+        );
       }
       final int now = DateTime.now().millisecondsSinceEpoch;
       _lastAlive = DateTime.now();
-      await prefs.setString(_kRun, jsonEncode({'startedAt': now, 'aliveAt': now}));
+      await prefs.setString(
+        _kRun,
+        jsonEncode({'startedAt': now, 'aliveAt': now}),
+      );
     } catch (e) {
       dev.log('foreground_task_everywhere: run journal: $e');
     }
@@ -107,8 +115,9 @@ class RunJournal {
       final ServiceStopInfo info = ServiceStopInfo(
         reason: reason,
         time: DateTime.now(),
-        startedAt:
-            started == null ? null : DateTime.fromMillisecondsSinceEpoch(started),
+        startedAt: started == null
+            ? null
+            : DateTime.fromMillisecondsSinceEpoch(started),
       );
       await prefs.setString(_kLastStop, jsonEncode(info.toJson()));
       await prefs.remove(_kRun);
@@ -136,7 +145,9 @@ class RunJournal {
       }
       final String? s = prefs.getString(_kLastStop);
       if (s == null) return null;
-      return ServiceStopInfo.fromJson(Map<String, dynamic>.from(jsonDecode(s) as Map));
+      return ServiceStopInfo.fromJson(
+        Map<String, dynamic>.from(jsonDecode(s) as Map),
+      );
     } catch (e) {
       dev.log('foreground_task_everywhere: run journal: $e');
       return null;
@@ -150,13 +161,13 @@ class RunJournal {
       final bool isTimeout = args['isTimeout'] == true;
       final ServiceStopReason reason =
           ServiceStopReason.fromName(args['reason'] as String?) ??
-              (isTimeout ? ServiceStopReason.timeout : ServiceStopReason.stopped);
+          (isTimeout ? ServiceStopReason.timeout : ServiceStopReason.stopped);
       return (isTimeout, reason);
     }
     final bool isTimeout = args == true;
     return (
       isTimeout,
-      isTimeout ? ServiceStopReason.timeout : ServiceStopReason.stopped
+      isTimeout ? ServiceStopReason.timeout : ServiceStopReason.stopped,
     );
   }
 }

@@ -3,6 +3,9 @@ import 'package:foreground_task_everywhere_example/main.dart';
 
 void main() {
   test('heartbeat file lives in the temp directory', () {
-    expect(heartbeatFile().path, contains('foreground_task_everywhere_heartbeat'));
+    expect(
+      heartbeatFile().path,
+      contains('foreground_task_everywhere_heartbeat'),
+    );
   });
 }

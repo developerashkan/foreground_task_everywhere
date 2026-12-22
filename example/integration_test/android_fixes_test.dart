@@ -63,18 +63,23 @@ void main() {
       .timeout(Duration(seconds: seconds));
 
   void init({bool? stopWithTask}) => FlutterForegroundTask.init(
-        androidNotificationOptions:
-            AndroidNotificationOptions(channelId: 'fixes', channelName: 'fixes'),
-        iosNotificationOptions: const IOSNotificationOptions(),
-        foregroundTaskOptions: ForegroundTaskOptions(
-          eventAction: ForegroundTaskEventAction.repeat(300),
-          stopWithTask: stopWithTask,
-        ),
-      );
+    androidNotificationOptions: AndroidNotificationOptions(
+      channelId: 'fixes',
+      channelName: 'fixes',
+    ),
+    iosNotificationOptions: const IOSNotificationOptions(),
+    foregroundTaskOptions: ForegroundTaskOptions(
+      eventAction: ForegroundTaskEventAction.repeat(300),
+      stopWithTask: stopWithTask,
+    ),
+  );
 
   void step(String s) => debugPrint('STEP $s');
 
-  Future<void> start(Function callback, {List<ForegroundServiceTypes>? types}) async {
+  Future<void> start(
+    Function callback, {
+    List<ForegroundServiceTypes>? types,
+  }) async {
     step('start');
     final Future<void> started = waitFor('start');
     final ServiceRequestResult r = await FlutterForegroundTask.startService(
@@ -90,7 +95,11 @@ void main() {
   }
 
   Future<void> stopped() async {
-    for (int k = 0; k < 100 && await FlutterForegroundTask.isRunningService; k++) {
+    for (
+      int k = 0;
+      k < 100 && await FlutterForegroundTask.isRunningService;
+      k++
+    ) {
       await Future<void>.delayed(const Duration(milliseconds: 100));
     }
   }
@@ -105,64 +114,92 @@ void main() {
 
   tearDown(stop);
 
-  testWidgets('starts without a type whose permission is missing (#320, #354)',
-      (tester) async {
-    init();
-    // dataSync + camera, without the CAMERA permission: used to throw a
-    // SecurityException and crash with DidNotStartInTime on Android 14+.
-    await start(tickCallback,
-        types: [ForegroundServiceTypes.dataSync, ForegroundServiceTypes.camera]);
-    await waitFor('tick');
-  }, skip: !android, timeout: const Timeout(Duration(minutes: 2)));
+  testWidgets(
+    'starts without a type whose permission is missing (#320, #354)',
+    (tester) async {
+      init();
+      // dataSync + camera, without the CAMERA permission: used to throw a
+      // SecurityException and crash with DidNotStartInTime on Android 14+.
+      await start(
+        tickCallback,
+        types: [ForegroundServiceTypes.dataSync, ForegroundServiceTypes.camera],
+      );
+      await waitFor('tick');
+    },
+    skip: !android,
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
 
-  testWidgets('every platform call answers (#401)', (tester) async {
-    init();
-    await start(tickCallback);
-    const MethodChannel channel = MethodChannel('foreground_task_everywhere/methods');
-    const Duration t = Duration(seconds: 5);
-    await channel.invokeMethod<void>('sendData', 'x').timeout(t);
-    await channel.invokeMethod<void>('wakeUpScreen').timeout(t);
-    await channel.invokeMethod<void>('setOnLockScreenVisibility', false).timeout(t);
-  }, skip: !android, timeout: const Timeout(Duration(minutes: 2)));
-
-  testWidgets('a restart overtaken by a stop does not crash (#316, #382)',
-      (tester) async {
-    init();
-    for (int i = 0; i < 3; i++) {
+  testWidgets(
+    'every platform call answers (#401)',
+    (tester) async {
+      init();
       await start(tickCallback);
-      final FlutterForegroundTaskPlatform platform =
-          FlutterForegroundTaskPlatform.instance;
-      // Both commands reach the service before it handles the first one.
-      step('restart+stop $i');
-      unawaited(platform.restartService());
-      await platform.stopService();
-      step('stopService returned $i');
-      await stopped();
-      step('stopped $i');
-    }
-    // Android crashes the app about 10 s after a start that never reached
-    // startForeground(); still being here after that means it did not.
-    await Future<void>.delayed(const Duration(seconds: 12));
-    expect(await FlutterForegroundTask.isRunningService, isFalse);
-  }, skip: !android, timeout: const Timeout(Duration(minutes: 2)));
+      const MethodChannel channel = MethodChannel(
+        'foreground_task_everywhere/methods',
+      );
+      const Duration t = Duration(seconds: 5);
+      await channel.invokeMethod<void>('sendData', 'x').timeout(t);
+      await channel.invokeMethod<void>('wakeUpScreen').timeout(t);
+      await channel
+          .invokeMethod<void>('setOnLockScreenVisibility', false)
+          .timeout(t);
+    },
+    skip: !android,
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
 
-  testWidgets('a task whose onDestroy hangs can be stopped and started again (#373)',
-      (tester) async {
-    init();
-    await start(stuckCallback);
-    await stop();
-    await start(tickCallback);
-    await waitFor('tick');
-  }, skip: !android, timeout: const Timeout(Duration(minutes: 2)));
+  testWidgets(
+    'a restart overtaken by a stop does not crash (#316, #382)',
+    (tester) async {
+      init();
+      for (int i = 0; i < 3; i++) {
+        await start(tickCallback);
+        final FlutterForegroundTaskPlatform platform =
+            FlutterForegroundTaskPlatform.instance;
+        // Both commands reach the service before it handles the first one.
+        step('restart+stop $i');
+        unawaited(platform.restartService());
+        await platform.stopService();
+        step('stopService returned $i');
+        await stopped();
+        step('stopped $i');
+      }
+      // Android crashes the app about 10 s after a start that never reached
+      // startForeground(); still being here after that means it did not.
+      await Future<void>.delayed(const Duration(seconds: 12));
+      expect(await FlutterForegroundTask.isRunningService, isFalse);
+    },
+    skip: !android,
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
+
+  testWidgets(
+    'a task whose onDestroy hangs can be stopped and started again (#373)',
+    (tester) async {
+      init();
+      await start(stuckCallback);
+      await stop();
+      await start(tickCallback);
+      await waitFor('tick');
+    },
+    skip: !android,
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
 
   // Last: it sends the app to the background.
-  testWidgets('stopWithTask keeps the service while the app is only in the '
-      'background (#404)', (tester) async {
-    init(stopWithTask: true);
-    await start(tickCallback);
-    FlutterForegroundTask.minimizeApp();
-    await Future<void>.delayed(const Duration(seconds: 3));
-    expect(await FlutterForegroundTask.isRunningService, isTrue);
-    await waitFor('tick');
-  }, skip: !android, timeout: const Timeout(Duration(minutes: 2)));
+  testWidgets(
+    'stopWithTask keeps the service while the app is only in the '
+    'background (#404)',
+    (tester) async {
+      init(stopWithTask: true);
+      await start(tickCallback);
+      FlutterForegroundTask.minimizeApp();
+      await Future<void>.delayed(const Duration(seconds: 3));
+      expect(await FlutterForegroundTask.isRunningService, isTrue);
+      await waitFor('tick');
+    },
+    skip: !android,
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
 }

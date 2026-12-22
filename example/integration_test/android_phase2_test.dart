@@ -21,16 +21,18 @@ class _ProbeHandler extends TaskHandler {
   Future<void> onStart(DateTime timestamp, TaskStarter starter) async {
     try {
       // Answers with an error when registered (there is no activity here).
-      await const MethodChannel('plugins.flutter.io/integration_test')
-          .invokeMethod<void>('revertFlutterImage');
+      await const MethodChannel(
+        'plugins.flutter.io/integration_test',
+      ).invokeMethod<void>('revertFlutterImage');
       FlutterForegroundTask.sendDataToMain('probe:registered');
     } on MissingPluginException {
       FlutterForegroundTask.sendDataToMain('probe:missing');
     } on PlatformException {
       FlutterForegroundTask.sendDataToMain('probe:registered');
     }
-    final ServiceRequestResult r =
-        await FlutterForegroundTask.updateService(notificationText: 'probed');
+    final ServiceRequestResult r = await FlutterForegroundTask.updateService(
+      notificationText: 'probed',
+    );
     FlutterForegroundTask.sendDataToMain('own:${r is ServiceRequestSuccess}');
   }
 
@@ -64,17 +66,23 @@ void main() {
       );
 
   void init({List<String> excluded = const []}) => FlutterForegroundTask.init(
-        androidNotificationOptions:
-            AndroidNotificationOptions(channelId: 'p2', channelName: 'p2'),
-        iosNotificationOptions: const IOSNotificationOptions(),
-        foregroundTaskOptions: options(excluded: excluded),
-      );
+    androidNotificationOptions: AndroidNotificationOptions(
+      channelId: 'p2',
+      channelName: 'p2',
+    ),
+    iosNotificationOptions: const IOSNotificationOptions(),
+    foregroundTaskOptions: options(excluded: excluded),
+  );
 
   Future<void> stopped() async {
     if (await FlutterForegroundTask.isRunningService) {
       await FlutterForegroundTask.stopService();
     }
-    for (int k = 0; k < 100 && await FlutterForegroundTask.isRunningService; k++) {
+    for (
+      int k = 0;
+      k < 100 && await FlutterForegroundTask.isRunningService;
+      k++
+    ) {
       await Future<void>.delayed(const Duration(milliseconds: 100));
     }
   }
@@ -94,50 +102,74 @@ void main() {
     return (await plugin, await own);
   }
 
-  testWidgets('every plugin is registered in the service engine by default',
-      (tester) async {
-    final (Object plugin, Object own) = await probe();
-    expect(plugin, 'probe:registered');
-    expect(own, 'own:true');
-  }, skip: !android, timeout: const Timeout(Duration(minutes: 2)));
+  testWidgets(
+    'every plugin is registered in the service engine by default',
+    (tester) async {
+      final (Object plugin, Object own) = await probe();
+      expect(plugin, 'probe:registered');
+      expect(own, 'own:true');
+    },
+    skip: !android,
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
 
-  testWidgets('androidExcludedPlugins keeps a plugin out of the service engine '
-      '(#353, #308, #326)', (tester) async {
-    final (Object plugin, Object own) =
-        await probe(excluded: [integrationTestPlugin]);
-    expect(plugin, 'probe:missing');
-    expect(own, 'own:true');
-  }, skip: !android, timeout: const Timeout(Duration(minutes: 2)));
+  testWidgets(
+    'androidExcludedPlugins keeps a plugin out of the service engine '
+    '(#353, #308, #326)',
+    (tester) async {
+      final (Object plugin, Object own) = await probe(
+        excluded: [integrationTestPlugin],
+      );
+      expect(plugin, 'probe:missing');
+      expect(own, 'own:true');
+    },
+    skip: !android,
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
 
-  testWidgets('a service whose task callback is gone stops instead of staying '
-      'a zombie (#340, #366)', (tester) async {
-    init();
-    // What an app update can leave behind: a stored handle that no longer
-    // points at a function.
-    await const MethodChannel('foreground_task_everywhere/methods')
-        .invokeMethod<void>('startService', <String, dynamic>{
-      ...AndroidNotificationOptions(channelId: 'p2', channelName: 'p2').toJson(),
-      ...options().toJson(),
-      'notificationContentTitle': 'p2',
-      'notificationContentText': 'no task',
-      'callbackHandle': 987654321,
-    });
-    bool stoppedItself = false;
-    for (int k = 0; k < 100; k++) {
-      await Future<void>.delayed(const Duration(milliseconds: 100));
-      if (k > 5 && !await FlutterForegroundTask.isRunningService) {
-        stoppedItself = true;
-        break;
+  testWidgets(
+    'a service whose task callback is gone stops instead of staying '
+    'a zombie (#340, #366)',
+    (tester) async {
+      init();
+      // What an app update can leave behind: a stored handle that no longer
+      // points at a function.
+      await const MethodChannel(
+        'foreground_task_everywhere/methods',
+      ).invokeMethod<void>('startService', <String, dynamic>{
+        ...AndroidNotificationOptions(
+          channelId: 'p2',
+          channelName: 'p2',
+        ).toJson(),
+        ...options().toJson(),
+        'notificationContentTitle': 'p2',
+        'notificationContentText': 'no task',
+        'callbackHandle': 987654321,
+      });
+      bool stoppedItself = false;
+      for (int k = 0; k < 100; k++) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        if (k > 5 && !await FlutterForegroundTask.isRunningService) {
+          stoppedItself = true;
+          break;
+        }
       }
-    }
-    expect(stoppedItself, isTrue);
-  }, skip: !android, timeout: const Timeout(Duration(minutes: 2)));
+      expect(stoppedItself, isTrue);
+    },
+    skip: !android,
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
 
-  testWidgets('manufacturer background settings: none on a stock emulator',
-      (tester) async {
-    expect(await FlutterForegroundTask.isManufacturerBackgroundSettingsAvailable,
-        isFalse);
-    expect(await FlutterForegroundTask.openManufacturerBackgroundSettings(),
-        isFalse);
+  testWidgets('manufacturer background settings: none on a stock emulator', (
+    tester,
+  ) async {
+    expect(
+      await FlutterForegroundTask.isManufacturerBackgroundSettingsAvailable,
+      isFalse,
+    );
+    expect(
+      await FlutterForegroundTask.openManufacturerBackgroundSettings(),
+      isFalse,
+    );
   }, skip: !android);
 }

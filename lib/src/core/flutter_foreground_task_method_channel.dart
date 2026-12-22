@@ -230,8 +230,9 @@ class MethodChannelFlutterForegroundTask extends FlutterForegroundTaskPlatform {
   @override
   Future<bool> get isManufacturerBackgroundSettingsAvailable async {
     if (platform.isAndroid) {
-      return await mMDChannel
-              .invokeMethod<bool>('isManufacturerBackgroundSettingsAvailable') ??
+      return await mMDChannel.invokeMethod<bool>(
+            'isManufacturerBackgroundSettingsAvailable',
+          ) ??
           false;
     }
     return false;
@@ -240,8 +241,9 @@ class MethodChannelFlutterForegroundTask extends FlutterForegroundTaskPlatform {
   @override
   Future<bool> openManufacturerBackgroundSettings() async {
     if (platform.isAndroid) {
-      return await mMDChannel
-              .invokeMethod<bool>('openManufacturerBackgroundSettings') ??
+      return await mMDChannel.invokeMethod<bool>(
+            'openManufacturerBackgroundSettings',
+          ) ??
           false;
     }
     return false;
@@ -251,7 +253,9 @@ class MethodChannelFlutterForegroundTask extends FlutterForegroundTaskPlatform {
   Future<bool> setAndroidNotificationVisible(bool visible) async {
     if (platform.isAndroid) {
       return await mMDChannel.invokeMethod<bool>(
-              'setNotificationVisible', visible) ??
+            'setNotificationVisible',
+            visible,
+          ) ??
           false;
     }
     return false;
@@ -269,8 +273,9 @@ class MethodChannelFlutterForegroundTask extends FlutterForegroundTaskPlatform {
   @override
   Future<Map<String, dynamic>> debugAndroidNotificationInfo() async {
     if (!platform.isAndroid) return {};
-    final Map<Object?, Object?>? info =
-        await mMDChannel.invokeMethod('debugNotificationInfo');
+    final Map<Object?, Object?>? info = await mMDChannel.invokeMethod(
+      'debugNotificationInfo',
+    );
     return info?.cast<String, dynamic>() ?? {};
   }
 
@@ -278,7 +283,9 @@ class MethodChannelFlutterForegroundTask extends FlutterForegroundTaskPlatform {
   Future<bool> debugPressAndroidNotificationButton(String id) async {
     if (platform.isAndroid) {
       return await mMDChannel.invokeMethod<bool>(
-              'debugPressNotificationButton', id) ??
+            'debugPressNotificationButton',
+            id,
+          ) ??
           false;
     }
     return false;
@@ -294,18 +301,23 @@ class MethodChannelFlutterForegroundTask extends FlutterForegroundTaskPlatform {
   @override
   Future<bool> get isIOSBackgroundRefreshEnabled async {
     if (platform.isIOS) {
-      return await mMDChannel
-              .invokeMethod<bool>('isIOSBackgroundRefreshEnabled') ??
+      return await mMDChannel.invokeMethod<bool>(
+            'isIOSBackgroundRefreshEnabled',
+          ) ??
           false;
     }
     return false;
   }
 
   @override
-  Future<bool> debugSimulateIOSAppRefresh({bool afterProcessEnd = false}) async {
+  Future<bool> debugSimulateIOSAppRefresh({
+    bool afterProcessEnd = false,
+  }) async {
     if (platform.isIOS) {
       return await mMDChannel.invokeMethod<bool>(
-              'debugSimulateAppRefresh', afterProcessEnd) ??
+            'debugSimulateAppRefresh',
+            afterProcessEnd,
+          ) ??
           false;
     }
     return false;
@@ -319,19 +331,29 @@ class MethodChannelFlutterForegroundTask extends FlutterForegroundTaskPlatform {
   }
 
   @override
-  Future<String?> startIOSContinuedProcessing(
-      {required String title, required String subtitle}) async {
+  Future<String?> startIOSContinuedProcessing({
+    required String title,
+    required String subtitle,
+  }) async {
     if (!platform.isIOS) return 'Continued processing is only on iOS 26+.';
-    return mMDChannel.invokeMethod<String>('startIOSContinuedProcessing',
-        {'title': title, 'subtitle': subtitle});
+    return mMDChannel.invokeMethod<String>('startIOSContinuedProcessing', {
+      'title': title,
+      'subtitle': subtitle,
+    });
   }
 
   @override
-  Future<void> updateIOSContinuedProcessing(
-      {double? progress, String? title, String? subtitle}) async {
+  Future<void> updateIOSContinuedProcessing({
+    double? progress,
+    String? title,
+    String? subtitle,
+  }) async {
     if (platform.isIOS) {
-      await mMDChannel.invokeMethod('updateIOSContinuedProcessing',
-          {'progress': progress, 'title': title, 'subtitle': subtitle});
+      await mMDChannel.invokeMethod('updateIOSContinuedProcessing', {
+        'progress': progress,
+        'title': title,
+        'subtitle': subtitle,
+      });
     }
   }
 
@@ -345,7 +367,9 @@ class MethodChannelFlutterForegroundTask extends FlutterForegroundTaskPlatform {
   @override
   Future<String> get iOSContinuedProcessingState async {
     if (!platform.isIOS) return 'unsupported';
-    return await mMDChannel.invokeMethod<String>('iOSContinuedProcessingState') ??
+    return await mMDChannel.invokeMethod<String>(
+          'iOSContinuedProcessingState',
+        ) ??
         'unsupported';
   }
 
@@ -353,17 +377,20 @@ class MethodChannelFlutterForegroundTask extends FlutterForegroundTaskPlatform {
   Future<BackgroundCapabilities> getBackgroundCapabilities() async {
     if (platform.isAndroid) {
       final List<BackgroundLimit> limits = [
-        if (!await isIgnoringBatteryOptimizations) BackgroundLimit.batteryOptimized,
+        if (!await isIgnoringBatteryOptimizations)
+          BackgroundLimit.batteryOptimized,
         if (await isManufacturerBackgroundSettingsAvailable)
           BackgroundLimit.manufacturerMayStop,
       ];
       return BackgroundCapabilities(
-          mode: BackgroundMode.continuous, limits: limits);
+        mode: BackgroundMode.continuous,
+        limits: limits,
+      );
     }
     if (platform.isIOS) {
       final String refresh =
           await mMDChannel.invokeMethod<String>('iOSBackgroundRefreshStatus') ??
-              'unknown';
+          'unknown';
       final bool periodic = refresh == 'available';
       return BackgroundCapabilities(
         mode: periodic ? BackgroundMode.periodic : BackgroundMode.none,

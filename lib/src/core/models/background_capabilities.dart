@@ -56,11 +56,11 @@ class BackgroundCapabilities {
   /// [mode] is [BackgroundMode.continuous] and no [limits] are known. Even
   /// then the user can stop the app, and the OS can kill it when memory runs
   /// out: keep work resumable (see [FlutterForegroundTask.getLastStop]).
-  bool get isContinuous =>
-      mode == BackgroundMode.continuous && limits.isEmpty;
+  bool get isContinuous => mode == BackgroundMode.continuous && limits.isEmpty;
 
   @override
-  String toString() => 'BackgroundCapabilities(${mode.name}, '
+  String toString() =>
+      'BackgroundCapabilities(${mode.name}, '
       'continuedProcessing: $continuedProcessing, '
       'limits: ${limits.map((l) => l.name).toList()})';
 }

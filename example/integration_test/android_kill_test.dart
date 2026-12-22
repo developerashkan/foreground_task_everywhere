@@ -50,13 +50,15 @@ void main() {
   FlutterForegroundTask.addTaskDataCallback(events.add);
 
   void init() => FlutterForegroundTask.init(
-        androidNotificationOptions:
-            AndroidNotificationOptions(channelId: 'kill', channelName: 'kill'),
-        iosNotificationOptions: const IOSNotificationOptions(),
-        foregroundTaskOptions: ForegroundTaskOptions(
-          eventAction: ForegroundTaskEventAction.repeat(1000),
-        ),
-      );
+    androidNotificationOptions: AndroidNotificationOptions(
+      channelId: 'kill',
+      channelName: 'kill',
+    ),
+    iosNotificationOptions: const IOSNotificationOptions(),
+    foregroundTaskOptions: ForegroundTaskOptions(
+      eventAction: ForegroundTaskEventAction.repeat(1000),
+    ),
+  );
 
   Future<void> chunks(int n) => events.stream
       .where((e) => '$e'.startsWith('chunk:'))
@@ -64,63 +66,80 @@ void main() {
       .drain<void>()
       .timeout(const Duration(seconds: 30));
 
-  testWidgets('phase a: a task at work, then killed', (tester) async {
-    if (await FlutterForegroundTask.isRunningService) {
+  testWidgets(
+    'phase a: a task at work, then killed',
+    (tester) async {
+      if (await FlutterForegroundTask.isRunningService) {
+        await FlutterForegroundTask.stopService();
+      }
+      await FlutterForegroundTask.removeData(key: kCheckpoint);
+      init();
+      final Future<void> working = chunks(3);
+      final ServiceRequestResult r = await FlutterForegroundTask.startService(
+        notificationTitle: 'Uploading',
+        notificationText: 'kill test',
+        callback: killTestCallback,
+      );
+      expect(r, isA<ServiceRequestSuccess>(), reason: '$r');
+      await working;
+      // ignore: avoid_print
+      print('FTE_KILL_ME');
+      await Future<void>.delayed(const Duration(seconds: 90));
+      fail('The script did not kill the app.');
+    },
+    skip: !run || phase != 'a',
+    timeout: const Timeout(Duration(minutes: 3)),
+  );
+
+  testWidgets(
+    'phase b: the kill is known and the work can resume',
+    (tester) async {
+      final ServiceStopInfo? last = await FlutterForegroundTask.getLastStop();
+      expect(last?.reason, ServiceStopReason.killed, reason: '$last');
+      final int? checkpoint = await FlutterForegroundTask.getData<int>(
+        key: kCheckpoint,
+      );
+      expect(
+        checkpoint,
+        greaterThanOrEqualTo(3),
+        reason: 'the work done before the kill was saved',
+      );
+
+      // Android may have restarted the service by itself; start clean.
+      if (await FlutterForegroundTask.isRunningService) {
+        await FlutterForegroundTask.stopService();
+      }
+      init();
+      final Future<Object> started = events.stream
+          .firstWhere((e) => '$e'.startsWith('start:'))
+          .timeout(const Duration(seconds: 30));
+      await FlutterForegroundTask.startService(
+        notificationTitle: 'Uploading',
+        notificationText: 'resume',
+        callback: killTestCallback,
+      );
+      await started;
+      final Future<Object> next = events.stream
+          .firstWhere((e) => '$e'.startsWith('chunk:'))
+          .timeout(const Duration(seconds: 30));
+      final int resumedAt = int.parse('${await next}'.substring(6));
+      expect(
+        resumedAt,
+        greaterThan(checkpoint!),
+        reason: 'resumed, not redone',
+      );
+
       await FlutterForegroundTask.stopService();
-    }
-    await FlutterForegroundTask.removeData(key: kCheckpoint);
-    init();
-    final Future<void> working = chunks(3);
-    final ServiceRequestResult r = await FlutterForegroundTask.startService(
-      notificationTitle: 'Uploading',
-      notificationText: 'kill test',
-      callback: killTestCallback,
-    );
-    expect(r, isA<ServiceRequestSuccess>(), reason: '$r');
-    await working;
-    // ignore: avoid_print
-    print('FTE_KILL_ME');
-    await Future<void>.delayed(const Duration(seconds: 90));
-    fail('The script did not kill the app.');
-  }, skip: !run || phase != 'a', timeout: const Timeout(Duration(minutes: 3)));
-
-  testWidgets('phase b: the kill is known and the work can resume',
-      (tester) async {
-    final ServiceStopInfo? last = await FlutterForegroundTask.getLastStop();
-    expect(last?.reason, ServiceStopReason.killed, reason: '$last');
-    final int? checkpoint =
-        await FlutterForegroundTask.getData<int>(key: kCheckpoint);
-    expect(checkpoint, greaterThanOrEqualTo(3),
-        reason: 'the work done before the kill was saved');
-
-    // Android may have restarted the service by itself; start clean.
-    if (await FlutterForegroundTask.isRunningService) {
-      await FlutterForegroundTask.stopService();
-    }
-    init();
-    final Future<Object> started = events.stream
-        .firstWhere((e) => '$e'.startsWith('start:'))
-        .timeout(const Duration(seconds: 30));
-    await FlutterForegroundTask.startService(
-      notificationTitle: 'Uploading',
-      notificationText: 'resume',
-      callback: killTestCallback,
-    );
-    await started;
-    final Future<Object> next = events.stream
-        .firstWhere((e) => '$e'.startsWith('chunk:'))
-        .timeout(const Duration(seconds: 30));
-    final int resumedAt = int.parse('${await next}'.substring(6));
-    expect(resumedAt, greaterThan(checkpoint!), reason: 'resumed, not redone');
-
-    await FlutterForegroundTask.stopService();
-    ServiceStopInfo? stopped;
-    for (int k = 0; k < 50; k++) {
-      stopped = await FlutterForegroundTask.getLastStop();
-      if (stopped?.reason == ServiceStopReason.stopped) break;
-      await Future<void>.delayed(const Duration(milliseconds: 100));
-    }
-    expect(stopped?.reason, ServiceStopReason.stopped, reason: '$stopped');
-    await FlutterForegroundTask.removeData(key: kCheckpoint);
-  }, skip: !run || phase != 'b', timeout: const Timeout(Duration(minutes: 3)));
+      ServiceStopInfo? stopped;
+      for (int k = 0; k < 50; k++) {
+        stopped = await FlutterForegroundTask.getLastStop();
+        if (stopped?.reason == ServiceStopReason.stopped) break;
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+      expect(stopped?.reason, ServiceStopReason.stopped, reason: '$stopped');
+      await FlutterForegroundTask.removeData(key: kCheckpoint);
+    },
+    skip: !run || phase != 'b',
+    timeout: const Timeout(Duration(minutes: 3)),
+  );
 }

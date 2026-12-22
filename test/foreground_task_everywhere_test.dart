@@ -383,8 +383,11 @@ void main() {
     });
     final ServiceStopInfo? info = await FlutterForegroundTask.getLastStop();
     expect(info?.reason, ServiceStopReason.killed);
-    expect(info?.time, DateTime.fromMillisecondsSinceEpoch(t),
-        reason: 'the last time it was seen alive');
+    expect(
+      info?.time,
+      DateTime.fromMillisecondsSinceEpoch(t),
+      reason: 'the last time it was seen alive',
+    );
     expect(info?.startedAt, DateTime.fromMillisecondsSinceEpoch(t - 60000));
   });
 
@@ -395,8 +398,10 @@ void main() {
       RunJournal.parseDestroy({'isTimeout': false, 'reason': 'appTerminated'}),
       (false, ServiceStopReason.appTerminated),
     );
-    expect(RunJournal.parseDestroy({'isTimeout': true}),
-        (true, ServiceStopReason.timeout));
+    expect(RunJournal.parseDestroy({'isTimeout': true}), (
+      true,
+      ServiceStopReason.timeout,
+    ));
   });
 
   test('desktop: background work is continuous', () async {
@@ -499,20 +504,30 @@ void main() {
       notificationText: 't',
       notificationProgress: const NotificationProgress(max: 10, progress: 4),
     );
-    expect(bridge.indicatorArgs.last['progress'],
-        {'max': 10, 'progress': 4, 'indeterminate': false});
+    expect(bridge.indicatorArgs.last['progress'], {
+      'max': 10,
+      'progress': 4,
+      'indeterminate': false,
+    });
 
     await FlutterForegroundTask.updateService(notificationText: 'x');
-    expect(bridge.indicatorArgs.last['progress'],
-        {'max': 10, 'progress': 4, 'indeterminate': false},
-        reason: 'an update without progress keeps it');
+    expect(bridge.indicatorArgs.last['progress'], {
+      'max': 10,
+      'progress': 4,
+      'indeterminate': false,
+    }, reason: 'an update without progress keeps it');
 
     await FlutterForegroundTask.updateService(
-        notificationProgress: const NotificationProgress.indeterminate());
-    expect((bridge.indicatorArgs.last['progress'] as Map)['indeterminate'], isTrue);
+      notificationProgress: const NotificationProgress.indeterminate(),
+    );
+    expect(
+      (bridge.indicatorArgs.last['progress'] as Map)['indeterminate'],
+      isTrue,
+    );
 
     await FlutterForegroundTask.updateService(
-        notificationProgress: const NotificationProgress.none());
+      notificationProgress: const NotificationProgress.none(),
+    );
     expect(bridge.indicatorArgs.last['progress'], isNull);
   });
 
@@ -539,9 +554,13 @@ void main() {
     expect(bridge.indicatorArgs.last['postNotification'], isTrue);
 
     await FlutterForegroundTask.updateService(
-        notificationProgress: const NotificationProgress(max: 2, progress: 1));
-    expect(bridge.indicatorArgs.last['postNotification'], isFalse,
-        reason: 'progress alone does not post again');
+      notificationProgress: const NotificationProgress(max: 2, progress: 1),
+    );
+    expect(
+      bridge.indicatorArgs.last['postNotification'],
+      isFalse,
+      reason: 'progress alone does not post again',
+    );
 
     await FlutterForegroundTask.updateService(notificationText: 'b');
     expect(bridge.indicatorArgs.last['postNotification'], isTrue);
@@ -553,7 +572,8 @@ void main() {
     expect(FlutterForegroundTask.sendDataToMain('x'), isTrue);
     // What a closed UI leaves: no port under the name.
     IsolateNameServer.removePortNameMapping(
-        'foreground_task_everywhere/isolateComPort');
+      'foreground_task_everywhere/isolateComPort',
+    );
     expect(FlutterForegroundTask.sendDataToMain('y'), isFalse);
     FlutterForegroundTask.initCommunicationPort();
     expect(FlutterForegroundTask.sendDataToMain('z'), isTrue);

@@ -131,7 +131,7 @@ onmessage = (e) => {
     if (!_running) throw ServiceNotStartedException();
     final bool textChanged =
         (notificationTitle != null && notificationTitle != _title) ||
-            (notificationText != null && notificationText != _text);
+        (notificationText != null && notificationText != _text);
     _title = notificationTitle ?? _title;
     _text = notificationText ?? _text;
     if (notificationProgress != null) {
@@ -178,18 +178,25 @@ onmessage = (e) => {
       // lands in setTaskHandler below: there is one isolate on the web.
       Function.apply(callback, const []);
     } catch (e, s) {
-      dev.log('The task callback threw: $e\n$s', name: 'foreground_task_everywhere');
+      dev.log(
+        'The task callback threw: $e\n$s',
+        name: 'foreground_task_everywhere',
+      );
     }
     final TaskHandler? handler = _handler;
-    _log(handler == null ? 'no handler after the callback' : 'handler attached');
+    _log(
+      handler == null ? 'no handler after the callback' : 'handler attached',
+    );
     if (handler != null) await _onAttached(handler, starter);
   }
 
   @override
   void setTaskHandler(TaskHandler handler) {
     if (!_waitingForHandler) {
-      dev.log('setTaskHandler was called while no task was starting; ignored.',
-          name: 'foreground_task_everywhere');
+      dev.log(
+        'setTaskHandler was called while no task was starting; ignored.',
+        name: 'foreground_task_everywhere',
+      );
       return;
     }
     _waitingForHandler = false;
@@ -215,7 +222,10 @@ onmessage = (e) => {
     if (type == ForegroundTaskEventType.once.value) {
       _tick();
     } else if (type == ForegroundTaskEventType.repeat.value) {
-      final int ms = (_action['taskEventInterval'] as int? ?? 5000).clamp(1, 1 << 30);
+      final int ms = (_action['taskEventInterval'] as int? ?? 5000).clamp(
+        1,
+        1 << 30,
+      );
       final web.Worker? worker = _startWorker();
       if (worker != null) {
         debugTickSource = 'worker';
@@ -225,7 +235,9 @@ onmessage = (e) => {
         // Policy without worker-src blob:, a sandboxed frame): if it has not
         // ticked by then, use a page timer instead of going silent.
         _workerWatchdog = Timer(Duration(milliseconds: ms * 3 + 1000), () {
-          if (_workerTicks == 0 && _handler != null) _useTimer(ms, 'no tick from the worker');
+          if (_workerTicks == 0 && _handler != null) {
+            _useTimer(ms, 'no tick from the worker');
+          }
         });
       } else {
         _useTimer(ms, 'no worker');
@@ -277,9 +289,11 @@ onmessage = (e) => {
       return worker;
     } catch (e) {
       // For example a Content-Security-Policy without worker-src blob:.
-      dev.log('No Web Worker ($e); repeat events use a page timer, which the '
-          'browser slows down in background tabs.',
-          name: 'foreground_task_everywhere');
+      dev.log(
+        'No Web Worker ($e); repeat events use a page timer, which the '
+        'browser slows down in background tabs.',
+        name: 'foreground_task_everywhere',
+      );
       return null;
     }
   }
@@ -292,7 +306,9 @@ onmessage = (e) => {
     _worker?.postMessage(0.toJS);
   }
 
-  Future<void> _destroyTask({ServiceStopReason reason = ServiceStopReason.stopped}) async {
+  Future<void> _destroyTask({
+    ServiceStopReason reason = ServiceStopReason.stopped,
+  }) async {
     _stopTicks();
     _worker?.terminate();
     _worker = null;
@@ -353,11 +369,16 @@ onmessage = (e) => {
             ? null
             : DateTime.fromMillisecondsSinceEpoch(startedAt),
       );
-      storage.setItem('flutter.foreground_task_everywhere.journal.lastStop',
-          jsonEncode(jsonEncode(info.toJson())));
+      storage.setItem(
+        'flutter.foreground_task_everywhere.journal.lastStop',
+        jsonEncode(jsonEncode(info.toJson())),
+      );
       storage.removeItem(run);
     } catch (e) {
-      dev.log('Could not note the closed tab: $e', name: 'foreground_task_everywhere');
+      dev.log(
+        'Could not note the closed tab: $e',
+        name: 'foreground_task_everywhere',
+      );
     }
     _stopTicks();
     _handler = null;
@@ -491,10 +512,10 @@ onmessage = (e) => {
   Future<bool> openSystemAlertWindowSettings() async => true;
 
   static NotificationPermission _permission(String p) => switch (p) {
-        'granted' => NotificationPermission.granted,
-        'denied' => NotificationPermission.permanently_denied,
-        _ => NotificationPermission.denied,
-      };
+    'granted' => NotificationPermission.granted,
+    'denied' => NotificationPermission.permanently_denied,
+    _ => NotificationPermission.denied,
+  };
 
   @override
   Future<NotificationPermission> checkNotificationPermission() async {

@@ -42,7 +42,9 @@ void main() {
   // destroyed before the run ends, so flutter test reads the results from
   // the right isolate (it lost them, or waited forever, otherwise).
   tearDownAll(() async {
-    if (Platform.isAndroid) await Future<void>.delayed(const Duration(seconds: 6));
+    if (Platform.isAndroid) {
+      await Future<void>.delayed(const Duration(seconds: 6));
+    }
   });
 
   testWidgets('service runs a task with the real native side', (tester) async {
@@ -120,14 +122,18 @@ void main() {
         notificationText: 'native',
         notificationProgress: const NotificationProgress(max: 10, progress: 4),
       );
-      Map<String, dynamic> state = await ForegroundTaskDesktop.debugNativeState();
+      Map<String, dynamic> state =
+          await ForegroundTaskDesktop.debugNativeState();
       expect(state['progress'], 40, reason: '$state');
       expect(state['notifications'], greaterThanOrEqualTo(1), reason: '$state');
       expect(state['lastNotificationTitle'], 'Syncing', reason: '$state');
       // The task sets its own text on each repeat event, so only the first
       // line (title and percentage) is fixed here.
-      expect('${state['tooltip']}', startsWith('Syncing (40%)\n'),
-          reason: '$state');
+      expect(
+        '${state['tooltip']}',
+        startsWith('Syncing (40%)\n'),
+        reason: '$state',
+      );
 
       await FlutterForegroundTask.updateService(
         notificationProgress: const NotificationProgress.indeterminate(),

@@ -12,7 +12,8 @@ const int androidApi = int.fromEnvironment('ANDROID_API');
 const bool hasTimeLimits = androidApi >= 35;
 
 @pragma('vm:entry-point')
-void timeoutCallback() => FlutterForegroundTask.setTaskHandler(TimeoutHandler());
+void timeoutCallback() =>
+    FlutterForegroundTask.setTaskHandler(TimeoutHandler());
 
 class TimeoutHandler extends TaskHandler {
   @override
@@ -44,11 +45,14 @@ Future<void> waitFor(String e, [int seconds = 20]) =>
 
 Future<void> startService(List<ForegroundServiceTypes> types) async {
   FlutterForegroundTask.init(
-    androidNotificationOptions:
-        AndroidNotificationOptions(channelId: 'a15', channelName: 'a15'),
+    androidNotificationOptions: AndroidNotificationOptions(
+      channelId: 'a15',
+      channelName: 'a15',
+    ),
     iosNotificationOptions: const IOSNotificationOptions(),
-    foregroundTaskOptions:
-        ForegroundTaskOptions(eventAction: ForegroundTaskEventAction.repeat(500)),
+    foregroundTaskOptions: ForegroundTaskOptions(
+      eventAction: ForegroundTaskEventAction.repeat(500),
+    ),
   );
   final Future<void> started = waitFor('start');
   final ServiceRequestResult r = await FlutterForegroundTask.startService(

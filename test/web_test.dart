@@ -41,15 +41,19 @@ void main() {
 
   Future<void> waitFor(String e) => events.stream
       .firstWhere((x) => '$x' == e)
-      .timeout(const Duration(seconds: 10),
-          onTimeout: () => fail('no "$e"; log: ${platform.debugLog}'));
+      .timeout(
+        const Duration(seconds: 10),
+        onTimeout: () => fail('no "$e"; log: ${platform.debugLog}'),
+      );
 
   void init(ForegroundTaskEventAction action) => FlutterForegroundTask.init(
-        androidNotificationOptions:
-            AndroidNotificationOptions(channelId: 'w', channelName: 'w'),
-        iosNotificationOptions: const IOSNotificationOptions(),
-        foregroundTaskOptions: ForegroundTaskOptions(eventAction: action),
-      );
+    androidNotificationOptions: AndroidNotificationOptions(
+      channelId: 'w',
+      channelName: 'w',
+    ),
+    iosNotificationOptions: const IOSNotificationOptions(),
+    foregroundTaskOptions: ForegroundTaskOptions(eventAction: action),
+  );
 
   setUp(() async {
     web.window.localStorage.clear();
@@ -89,8 +93,10 @@ void main() {
     await waitFor('repeat');
     expect(platform.debugHoldsLock, isTrue);
     // ignore: avoid_print
-    print('repeat events came from: ${platform.debugTickSource} '
-        '${platform.debugLog}');
+    print(
+      'repeat events came from: ${platform.debugTickSource} '
+      '${platform.debugLog}',
+    );
     expect(platform.debugNotificationTitle, 'Sync (25%)');
 
     final Future<void> echo = waitFor('echo:{a: 1}');
@@ -101,30 +107,34 @@ void main() {
     await FlutterForegroundTask.stopService();
     await destroyed;
     expect(platform.debugHoldsLock, isFalse);
-    expect((await FlutterForegroundTask.getLastStop())?.reason,
-        ServiceStopReason.stopped);
+    expect(
+      (await FlutterForegroundTask.getLastStop())?.reason,
+      ServiceStopReason.stopped,
+    );
   });
 
-  test('closing the tab is noted as appTerminated and runs onDestroy',
-      () async {
-    init(ForegroundTaskEventAction.nothing());
-    final Future<void> started = waitFor('start:developer');
-    await FlutterForegroundTask.startService(
-      notificationTitle: 't',
-      notificationText: 't',
-      callback: webCallback,
-    );
-    await started;
-    final Future<void> destroyed = waitFor('destroy');
-    platform.debugSimulateTabClose();
-    await destroyed;
-    // A new page load: the service is not running.
-    platform = ForegroundTaskWeb();
-    FlutterForegroundTaskPlatform.instance = platform;
-    final ServiceStopInfo? last = await FlutterForegroundTask.getLastStop();
-    expect(last?.reason, ServiceStopReason.appTerminated, reason: '$last');
-    expect(last?.startedAt, isNotNull);
-  });
+  test(
+    'closing the tab is noted as appTerminated and runs onDestroy',
+    () async {
+      init(ForegroundTaskEventAction.nothing());
+      final Future<void> started = waitFor('start:developer');
+      await FlutterForegroundTask.startService(
+        notificationTitle: 't',
+        notificationText: 't',
+        callback: webCallback,
+      );
+      await started;
+      final Future<void> destroyed = waitFor('destroy');
+      platform.debugSimulateTabClose();
+      await destroyed;
+      // A new page load: the service is not running.
+      platform = ForegroundTaskWeb();
+      FlutterForegroundTaskPlatform.instance = platform;
+      final ServiceStopInfo? last = await FlutterForegroundTask.getLastStop();
+      expect(last?.reason, ServiceStopReason.appTerminated, reason: '$last');
+      expect(last?.startedAt, isNotNull);
+    },
+  );
 
   test('a page that went away without pagehide (crash, killed browser) is '
       'noted as killed', () async {
@@ -157,7 +167,9 @@ void main() {
   });
 
   test('notification permission can be read', () async {
-    expect(await FlutterForegroundTask.checkNotificationPermission(),
-        isA<NotificationPermission>());
+    expect(
+      await FlutterForegroundTask.checkNotificationPermission(),
+      isA<NotificationPermission>(),
+    );
   });
 }

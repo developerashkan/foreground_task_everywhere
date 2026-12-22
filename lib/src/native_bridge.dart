@@ -87,7 +87,9 @@ class MethodChannelNativeBridge implements NativeBridge {
 
   @override
   Future<Map<String, dynamic>> debugState() async {
-    final Map<Object?, Object?>? state = await channel.invokeMethod('debugState');
+    final Map<Object?, Object?>? state = await channel.invokeMethod(
+      'debugState',
+    );
     return state?.cast<String, dynamic>() ?? {};
   }
 }

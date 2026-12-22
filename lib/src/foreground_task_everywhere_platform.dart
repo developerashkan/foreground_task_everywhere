@@ -177,7 +177,9 @@ class ForegroundTaskDesktop extends FlutterForegroundTaskPlatform
     if (u['title'] != null) _title = u['title'] as String;
     if (u['text'] != null) _text = u['text'] as String;
     if (u['progress'] != null) {
-      _progress = _encodeProgress((u['progress'] as Map).cast<String, dynamic>());
+      _progress = _encodeProgress(
+        (u['progress'] as Map).cast<String, dynamic>(),
+      );
     }
     if (u['buttons'] != null) {
       _buttons = [
@@ -193,9 +195,9 @@ class ForegroundTaskDesktop extends FlutterForegroundTaskPlatform
     final Map? action = u['action'] as Map?;
     if (action != null) _action = Map<String, dynamic>.from(action);
 
-    await _bridge.updateIndicator(_indicatorArgs(
-      postNotification: _title != oldTitle || _text != oldText,
-    ));
+    await _bridge.updateIndicator(
+      _indicatorArgs(postNotification: _title != oldTitle || _text != oldText),
+    );
 
     // Like Android: a different callback restarts the task, otherwise only
     // the repeat timer is updated.
@@ -321,7 +323,8 @@ class ForegroundTaskDesktop extends FlutterForegroundTaskPlatform
     _aliveTimer?.cancel();
     _aliveTimer = null;
     await RunJournal.end(
-        isTimeout ? ServiceStopReason.timeout : ServiceStopReason.stopped);
+      isTimeout ? ServiceStopReason.timeout : ServiceStopReason.stopped,
+    );
     task.stopping = true;
     _task = null;
     task.send({kType: kDestroy, kValue: isTimeout});

@@ -48,14 +48,15 @@ class ServiceStopInfo {
   final DateTime? startedAt;
 
   Map<String, dynamic> toJson() => {
-        'reason': reason.name,
-        'time': time.millisecondsSinceEpoch,
-        'startedAt': startedAt?.millisecondsSinceEpoch,
-      };
+    'reason': reason.name,
+    'time': time.millisecondsSinceEpoch,
+    'startedAt': startedAt?.millisecondsSinceEpoch,
+  };
 
   static ServiceStopInfo? fromJson(Map<String, dynamic> json) {
-    final ServiceStopReason? reason =
-        ServiceStopReason.fromName(json['reason'] as String?);
+    final ServiceStopReason? reason = ServiceStopReason.fromName(
+      json['reason'] as String?,
+    );
     final int? time = json['time'] as int?;
     if (reason == null || time == null) return null;
     final int? startedAt = json['startedAt'] as int?;
