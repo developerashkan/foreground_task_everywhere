@@ -9,7 +9,7 @@
          #360). No intent filter, so nothing ever starts it. -->
     <application>
         <receiver
-            android:name="com.pravera.flutter_foreground_task.service.RebootReceiver"
+            android:name="com.pravera.flutter_foreground_task.service.RestartReceiver"
             android:exported="false" />
     </application>
 </manifest>

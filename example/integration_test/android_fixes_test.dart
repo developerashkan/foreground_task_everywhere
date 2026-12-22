@@ -144,7 +144,7 @@ void main() {
       expect(problems, hasLength(1), reason: '$problems');
       expect(
         '${problems.single}',
-        contains('com.pravera.flutter_foreground_task.service.RebootReceiver'),
+        contains('com.pravera.flutter_foreground_task.service.RestartReceiver'),
       );
       // Starting still works: the old entry is only reported.
       init();
