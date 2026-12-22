@@ -10,6 +10,7 @@ import io.github.developerashkan.foreground_task_everywhere.service.ForegroundSe
 import io.github.developerashkan.foreground_task_everywhere.service.NotificationPermissionCallback
 import io.github.developerashkan.foreground_task_everywhere.service.ServiceProvider
 import io.github.developerashkan.foreground_task_everywhere.utils.ErrorHandleUtils
+import io.github.developerashkan.foreground_task_everywhere.utils.ManifestCheck
 import io.github.developerashkan.foreground_task_everywhere.utils.PluginUtils
 import io.github.developerashkan.foreground_task_everywhere.utils.ManufacturerSettings
 
@@ -126,6 +127,9 @@ class MethodCallHandlerImpl(private val context: Context, private val provider: 
 
                 "isNotificationVisible" ->
                     result.success(ForegroundService.isNotificationVisible)
+
+                "debugManifestProblems" ->
+                    result.success(ManifestCheck.problems(context))
 
                 "debugNotificationInfo" ->
                     result.success(ForegroundService.debugNotificationInfo(context))

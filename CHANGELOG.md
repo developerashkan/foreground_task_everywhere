@@ -1,3 +1,10 @@
+## 0.5.2
+
+* Android: components left in `AndroidManifest.xml` from flutter_foreground_task (`com.pravera.flutter_foreground_task...`) are reported in the log when the service starts (tag `ForegroundTaskManifest`). Their classes do not exist in this package, and Android crashes the app when it starts one (upstream #360). The README's move guide says to remove them.
+* Android: `startService` fails at once with a message saying what to declare when this package's `ForegroundService` is missing from the manifest, instead of doing nothing until the start times out.
+* README: upstream #342 (`SecurityException` in `startForeground` on Samsung Android 14) has the same cause as #320 and #354, fixed since 0.2.0.
+* All Dart files are formatted (pub.dev static analysis), and CI checks it.
+
 ## 0.5.1
 
 * Web: the package is now WebAssembly-ready (`flutter build web --wasm`). The public libraries no longer import `dart:isolate` on the web: the UI's data port and the desktop class (`ForegroundTaskDesktop`, a stand-in that does nothing on the web) are picked by conditional imports. Checked with a `--wasm` build running in Chrome.

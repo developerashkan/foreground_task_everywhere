@@ -131,6 +131,31 @@ void main() {
   );
 
   testWidgets(
+    'reports components left over from flutter_foreground_task (#360)',
+    (tester) async {
+      const MethodChannel channel = MethodChannel(
+        'foreground_task_everywhere/methods',
+      );
+      final List<Object?> problems =
+          await channel.invokeMethod<List<Object?>>('debugManifestProblems') ??
+          const [];
+      // The debug manifest declares one old receiver; this package's own
+      // service is declared, so that is the only problem.
+      expect(problems, hasLength(1), reason: '$problems');
+      expect(
+        '${problems.single}',
+        contains('com.pravera.flutter_foreground_task.service.RebootReceiver'),
+      );
+      // Starting still works: the old entry is only reported.
+      init();
+      await start(tickCallback);
+      await waitFor('tick');
+    },
+    skip: !android,
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
+
+  testWidgets(
     'every platform call answers (#401)',
     (tester) async {
       init();

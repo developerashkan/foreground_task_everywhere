@@ -4,4 +4,12 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- For android_fixes_test: a component left over from
+         flutter_foreground_task, which the plugin must report (upstream
+         #360). No intent filter, so nothing ever starts it. -->
+    <application>
+        <receiver
+            android:name="com.pravera.flutter_foreground_task.service.RebootReceiver"
+            android:exported="false" />
+    </application>
 </manifest>

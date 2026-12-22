@@ -5,6 +5,7 @@ import android.os.Build
 import android.content.ComponentName
 import android.content.pm.PackageManager
 import android.util.Log
+import io.github.developerashkan.foreground_task_everywhere.utils.ManifestCheck
 import io.github.developerashkan.foreground_task_everywhere.utils.ServiceTypePermissions
 import android.content.Intent
 import androidx.core.content.ContextCompat
@@ -29,6 +30,13 @@ class ForegroundServiceManager {
 	fun start(context: Context, arguments: Any?) {
 		if (isRunningService()) {
 			throw ServiceAlreadyStartedException()
+		}
+
+		ManifestCheck.logProblems(context)
+		if (!ManifestCheck.isServiceDeclared(context)) {
+			// startForegroundService() would do nothing and the caller would
+			// only see a timeout.
+			throw IllegalStateException(ManifestCheck.problems(context).joinToString(" "))
 		}
 
 		val argsMap = arguments as? Map<*, *>

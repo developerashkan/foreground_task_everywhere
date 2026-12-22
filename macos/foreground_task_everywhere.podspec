@@ -4,7 +4,7 @@
 #
 Pod::Spec.new do |s|
   s.name             = 'foreground_task_everywhere'
-  s.version          = '0.5.1'
+  s.version          = '0.5.2'
   s.summary          = 'macOS support for flutter_foreground_task.'
   s.description      = <<-DESC
 Keeps a flutter_foreground_task TaskHandler running with a menu bar item, close-to-hide and App Nap prevention.
